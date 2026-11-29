@@ -161,8 +161,13 @@ def main(argv=None):
                            edgecolor=INK, lw=0.6, zorder=3, clip_on=False)
                 ax.text(x, 0.12, f"{bands:.2f}" + ("›" if bands > X_MAX else ""),
                         ha="center", va="center", fontsize=8, color=INK)
+            # The two harmonics' nearest note names: base note's first, then the upper's.
+            low_note, high_note = note_name(i * pair.f1), note_name(j * pair.f2)
+            notes = low_note if pair.locked else f"{low_note} vs {high_note}"
+            ax.text(0.5, 0.9, notes, transform=ax.transAxes, ha="center", va="center",
+                    fontsize=8, color=INK)
             partner = "" if j == i else f" (upper's {ordinal(j)})"
-            ax.text(0.5, 0.88, f"{hz:.0f} Hz apart{partner}", transform=ax.transAxes,
+            ax.text(0.5, 0.73, f"{hz:.0f} Hz apart{partner}", transform=ax.transAxes,
                     ha="center", va="center", fontsize=7.5, color=INK_2)
             ax.set_xlim(0, X_MAX)
             ax.set_ylim(0, 1)
@@ -207,7 +212,8 @@ def main(argv=None):
     fig.text(0.1, 0.12 / fig_h,
              "Each strip: how far apart the base note's harmonic and the upper note's nearest "
              "harmonic are, in ERBs (auditory filter widths); the upper harmonic is named when it "
-             "isn't the same number. Same scale in every strip.\nThe bars count every pair of "
+             "isn't the same number. Same scale in every strip.\nNote names are the nearest "
+             "equal-tempered notes to each harmonic (base note's first). The bars count every pair of "
              "harmonics, not only the nearest ones shown.\n"
              "Model limits (helpers/hearing.py): loudness is ignored, so low notes count as loud "
              "as high ones; below about 125 Hz the roughness curve is extrapolated.",
