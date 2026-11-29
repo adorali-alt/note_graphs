@@ -25,7 +25,7 @@ class PluckedString(unittest.TestCase):
 
     def test_pluck_at_a_node_leaves_the_mode_silent(self):
         amps = pluck_amplitudes(0.5, 6)
-        self.assertTrue(all(abs(amps[k]) < 1e-12 for k in (1, 3, 5)))   # modes 2, 4, 6
+        self.assertTrue(all(abs(amps[mode - 1]) < 1e-12 for mode in (2, 4, 6)))
 
     def test_shape_repeats_after_one_fundamental_cycle(self):
         amps = pluck_amplitudes(0.2, 8)

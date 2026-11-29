@@ -130,7 +130,7 @@ def main(argv=None):
         mute = silent[k - 1]
         colour = GRID if mute else BASE_COLOR
         envelope = mode_shape(k, x)
-        if mute:        # never excited: show its shape as an outline, the string stays still
+        if mute:
             ax.plot(x, envelope, x, -envelope, color=GRID, lw=0.9, ls="--", zorder=1)
         else:
             ax.fill_between(x, -envelope, envelope, color=colour, alpha=0.08, lw=0)

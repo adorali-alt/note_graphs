@@ -74,6 +74,23 @@ ENV_SMOOTH, ENV_ROUGH = (0.80, 0.80, 0.80), (0.18, 0.18, 0.18)
 def envelope_color(rough):
     """Grey for an envelope whose swell has roughness `rough` (0 to 1): darker = rougher."""
     return tuple(a + (b - a) * rough for a, b in zip(ENV_SMOOTH, ENV_ROUGH))
+
+
+def label_alignments(times, min_gap=0.5):
+    """Horizontal alignment for labels on vertical lines at sorted `times`. A label whose
+    neighbour is closer than min_gap ends at its line ("right") or starts at it ("left")
+    instead of being centred over it, so the two don't overlap.
+
+    >>> label_alignments([1.0, 1.2, 3.0])
+    ['right', 'left', 'center']
+    """
+    align = ["center"] * len(times)
+    for k in range(1, len(times)):
+        if times[k] - times[k - 1] < min_gap:
+            align[k - 1], align[k] = "right", "left"
+    return align
+
+
 T = 8                           # time window, in cycles of the base note
 N = 1200                        # samples across the window
 FAINT_ABOVE = HARMONICS         # harmonics above this are too faint for their beat to matter
@@ -128,7 +145,7 @@ def build_rows(args):
                   base_hz=BASE_HZ, faint_above=FAINT_ABOVE)
     rows = [pattern([Fraction(1), iv.just], [1.0, iv.equal], name=iv.key, text=iv.text,
                     **common)
-            for iv in simplest_first(INTERVALS[1:])]         # skip the unison (trivial)
+            for iv in simplest_first(INTERVALS[1:])]
     for chord in CHORDS:
         justs = [iv.just for iv in chord.intervals]
         q = math.lcm(*(j.denominator for j in justs))
@@ -167,7 +184,6 @@ def main(argv=None):
                 ax.axvline(k * q, color=INK, lw=1.2 if k == 1 else 0.8,
                            ls="--" if k == 1 else ":", zorder=2)
         else:
-            # The repeat falls beyond the window, so say where it is in the margin.
             ax.text(1.012, 0.45, f"repeats at\ncycle {q} →", transform=ax.transAxes,
                     ha="left", va="center", fontsize=9, color=INK_2, clip_on=False)
 
@@ -176,8 +192,6 @@ def main(argv=None):
             ax.plot(ts, wave, color=note_color(k), lw=1,
                     alpha=0.6, zorder=3)
         ax.plot(ts, [sum(v) for v in zip(*waves)], color=INK, lw=1.6, zorder=4)
-        # Wave sum envelope: the sum swells and fades inside |sum of amp * e^(2 pi i r t)|. For two
-        # notes that is |cos(pi (r-1) t)|.
         env = [envelope(ratios, t) for t in ts]
         rough = swell_roughness(ratios, BASE_HZ)
         env_style = dict(color=envelope_color(rough), lw=1 + 0.5 * rough, zorder=3.5)
@@ -197,13 +211,8 @@ def main(argv=None):
             ax.plot([t, t], [-1.1, 1.12], color=INK, lw=0.9, ls="-.", zorder=2)
             ax.plot([t], [0], marker="D", ms=5.5, mfc=INK, mec=INK, mew=1.2, zorder=5)
             labels.append((t, "flipped", INK))
-        # Close lines: the left label ends at its line and the right one starts at its own.
         labels.sort()
-        align = ["center"] * len(labels)
-        for k in range(1, len(labels)):
-            if labels[k][0] - labels[k - 1][0] < 0.5:
-                align[k - 1], align[k] = "right", "left"
-        for (t, text, color), ha in zip(labels, align):
+        for (t, text, color), ha in zip(labels, label_alignments([t for t, _, _ in labels])):
             x = t + {"center": 0, "right": 0.03, "left": -0.03}[ha]
             ax.text(x, 1.28, text, ha=ha, va="center", fontsize=7.5, color=color, zorder=6)
 

@@ -92,7 +92,7 @@ INTERVALS = [Interval(key, name, Fraction(just), semitones) for key, name, just,
     ("P8", "Octave",           "2/1",   12),
 ]]
 INTERVALS_BY_KEY = {iv.key: iv for iv in INTERVALS}
-INTERVAL_KEYS = [iv.key for iv in INTERVALS[1:]]          # every key except the unison
+INTERVAL_KEYS = [iv.key for iv in INTERVALS if iv.key != "P1"]
 
 
 def simplest_first(intervals):

@@ -47,8 +47,9 @@ sharp. --equal shows that.
 Model limits: ideal, undamped, perfectly flexible strings (real strings are slightly
 stiff, so their high modes run a little sharp); every string plucked to the same height
 at the same spot; the pickup shows displacement at one point. The roughness figures use
-the hearing model's own assumptions (harmonic n at strength 1/n, loudness ignored, the
-curve extrapolated below about 125 Hz), not the plucked strings' strengths. Hugely
+the hearing model's own assumptions (harmonic n at strength 1/n, the curve extrapolated
+below about 125 Hz), not the plucked strings' strengths; the loudness-weighted figure
+also counts each harmonic by how loud it sounds at --level dB SPL (ISO 226). Hugely
 slowed down: one cycle of E1 takes 24 ms.
 
 Run with --help for the options. Requires matplotlib.

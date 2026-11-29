@@ -112,7 +112,6 @@ def parse_args(argv=None):
         parser.error(f"two different intervals given: {args.interval} and "
                      f"{args.interval_option}")
     args.interval = args.interval or args.interval_option or DEFAULT_INTERVAL
-    # Name the file after the interval (see Interval.slug for why not the key).
     loud = "" if args.level is None else f"_{args.level:g}db"
     args.filename = f"harmonic_roughness_{INTERVALS_BY_KEY[args.interval].slug}{loud}.png"
     if args.level is not None and not 40 <= args.level <= 90:
@@ -165,8 +164,8 @@ def main(argv=None):
         for i in range(1, n + 1):
             ax = fig.add_subplot(strips[0, i - 1])
             pair = r["nearest"][i - 1]
-            # Zones for this pair's own pitch (the model keys zones to the lower tone).
-            shade_zones(ax, zones_at(min(pair.i * pair.f1, pair.j * pair.f2)))
+            lower_tone_hz = min(pair.i * pair.f1, pair.j * pair.f2)
+            shade_zones(ax, zones_at(lower_tone_hz))
             j, bands, hz, strength = pair.j, pair.bands, pair.hz_apart, pair.strength
             if pair.locked:
                 ax.scatter([0.03], [0.5], s=30 + 170 * strength, facecolor="white",
