@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Regenerate every PNG chart with one command.
+
+Run with --help for the options and the list of files. Requires matplotlib.
+"""
+import argparse
+import importlib
+import importlib.util
+import sys
+import traceback
+
+from helpers.cli import OUT_DIR, interval_key
+from helpers.interval_data import DEFAULT_TOLERANCE, INTERVAL_KEYS
+
+DEFAULT_INTERVAL = "m2"
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Regenerate every PNG chart, by running each generator in generators/.",
+        epilog=(
+            "charts written (in DIR):\n"
+            "  interval_circle.png             octave circle, just vs equal temperament\n"
+            "  waveform_repeat.png             how quickly two notes' waves line up again\n"
+            "  beating.png                     why intervals sound rough: the ear's filters\n"
+            "  harmonic_roughness_<NAME>.png   harmonic roughness for --interval, named after\n"
+            "                                  the interval, e.g. ..._minor_second.png\n"
+            "\n"
+            "Each chart has more options of its own: run one generator by itself, from this\n"
+            "folder, as a module, for example\n"
+            "  python3 -m generators.plot_harmonics m3 --show\n"
+            "  python3 -m generators.plot_beating --help\n"
+            "The terminal charts (generators.plot_intervals, generators.plot_numberline)\n"
+            "print instead of saving, so they are not run here.\n"
+            "\n"
+            "examples:\n"
+            "  python3 run_all.py                    # every chart, saved in plots/\n"
+            f"  python3 run_all.py -t {DEFAULT_TOLERANCE / 2:<6g}          # stricter near misses\n"
+            "  python3 run_all.py -i m3              # harmonic chart for the minor third\n"
+            "  python3 run_all.py -d ~/Desktop/out   # save somewhere else"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("-d", "--outdir", default=str(OUT_DIR), metavar="DIR",
+                        help="folder for the PNGs, created if needed (default: plots/ in "
+                             "this folder)")
+    parser.add_argument("-i", "--interval", default=DEFAULT_INTERVAL, type=interval_key,
+                        metavar="KEY",
+                        help="interval for the harmonic roughness chart, one of "
+                             f"{', '.join(INTERVAL_KEYS)}; case-sensitive: m = minor, "
+                             "M = major (default: %(default)s)")
+    parser.add_argument("-t", "--tolerance", type=float, default=DEFAULT_TOLERANCE,
+                        metavar="CYCLES",
+                        help="near-miss tolerance for the waveform chart, in cycles, above "
+                             f"0 and at most 0.5 (default: %(default)s, which is "
+                             f"{DEFAULT_TOLERANCE * 360:g} degrees)")
+    parser.add_argument("--no-flipped", dest="flipped", action="store_false",
+                        help="leave flipped near misses and exact flipped repeats off the "
+                             "waveform chart")
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    if importlib.util.find_spec("matplotlib") is None:
+        sys.exit("matplotlib is not installed. Run `python3 install_deps.py` "
+                 "(it is in this folder) and try again.")
+
+    # Each generator names its own file; run_all only says which folder, and passes on
+    # the options that belong to one chart.
+    out = ["-d", args.outdir]
+    jobs = [
+        ("generators.plot_circle", out),
+        ("generators.plot_beating", out),
+        ("generators.plot_harmonics", [args.interval, *out]),
+        ("generators.plot_repeat", ["--tolerance", str(args.tolerance), *out]
+         + ([] if args.flipped else ["--no-flipped"])),
+    ]
+    failed = []
+    for module, argv_for_chart in jobs:
+        try:
+            importlib.import_module(module).main(argv_for_chart)
+        except SystemExit as e:            # argparse errors inside a generator
+            if e.code:
+                failed.append(module)
+        except Exception:                  # one broken chart shouldn't stop the others
+            traceback.print_exc()
+            failed.append(module)
+    if failed:
+        sys.exit(f"{len(failed)} of {len(jobs)} charts failed: {', '.join(failed)}")
+    print(f"Done: {len(jobs)} chart scripts in {args.outdir}")
+
+
+if __name__ == "__main__":
+    main()
