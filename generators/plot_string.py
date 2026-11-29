@@ -45,7 +45,7 @@ from helpers.strings import mode_shape, pluck_amplitudes, triangle
 DEFAULT_MODES = 6
 DEFAULT_PLUCK = 0.2          # a fifth of the way along: mode 5 has a still point there
 SILENT = 1e-9                # a mode weaker than this (relative to the pluck) isn't excited
-POINTS = 400                 # points along the string
+POINTS = 400
 
 
 def parse_args(argv=None):
@@ -100,7 +100,7 @@ def main(argv=None):
     loudest = max(abs(a) for a in amps)
     silent = [abs(a) < SILENT * loudest for a in amps]
 
-    ROW_H, SUM_H, HEAD_H, FOOT_H = 0.78, 2.1, 1.25, 0.95      # inches
+    ROW_H, SUM_H, HEAD_H, FOOT_H = 0.78, 2.1, 1.25, 0.95
     fig_h = ROW_H * n + SUM_H + HEAD_H + FOOT_H
     fig = plt.figure(figsize=(11, fig_h), facecolor="white")
     grid = fig.add_gridspec(n + 1, 2, height_ratios=[ROW_H] * n + [SUM_H],
@@ -119,7 +119,7 @@ def main(argv=None):
         hand, = ax.plot([0, 0], [0, 0.85], color=INK, lw=1.6, solid_capstyle="round")
         return hand
 
-    rows = []        # (line, hand, k, amplitude sign) for each sounding mode
+    rows = []
     for k in range(1, n + 1):
         ax = fig.add_subplot(grid[k - 1, 0])
         ax.axhline(0, color=GRID, lw=0.8, zorder=0)
@@ -148,7 +148,6 @@ def main(argv=None):
         hand = dial(fig.add_subplot(grid[k - 1, 1]))
         rows.append((line, hand, k, 1 if amps[k - 1] >= 0 else -1, mute))
 
-    # The sum: the string's real shape, at true scale.
     axs = fig.add_subplot(grid[n, 0])
     lim = 1.3
     axs.set_xlim(0, 1)
@@ -194,7 +193,7 @@ def main(argv=None):
         hand.set_data([0, 0.85 * math.sin(angle)], [0, 0.85 * math.cos(angle)])
 
     def draw(frame):
-        t = frame / args.frames                     # fraction of one fundamental cycle
+        t = frame / args.frames
         total = np.zeros_like(x)
         for (line, hand, k, sign, mute), a in zip(rows, amps):
             swing = math.cos(2 * math.pi * k * t)

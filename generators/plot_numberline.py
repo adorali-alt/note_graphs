@@ -7,7 +7,7 @@ Usage (from the repository root): python3 -m generators.plot_numberline
 from helpers.interval_data import INTERVALS
 
 data = [(iv.name, float(iv.just), iv.equal) for iv in INTERVALS]
-KEYS = [iv.key for iv in INTERVALS]          # P=perfect, m=minor, M=major, TT=tritone
+KEYS = [iv.key for iv in INTERVALS]
 
 LO, HI = 1.0, 2.0
 WIDTH = 100                      # columns between LO and HI
@@ -21,7 +21,7 @@ def col(v):
 def row(text_by_col):
     line = [" "] * (PAD + WIDTH + 4)
     for c, text in text_by_col.items():
-        start = c - len(text) // 2       # centre each label on its column
+        start = c - len(text) // 2
         line[start:start + len(text)] = text
     return "".join(line).rstrip()
 

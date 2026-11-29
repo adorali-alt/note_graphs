@@ -16,7 +16,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Package name -> import name, for the few cases where they differ.
 IMPORT_NAMES = {"pillow": "PIL", "scikit-learn": "sklearn", "pyyaml": "yaml"}
 
 

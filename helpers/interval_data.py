@@ -18,19 +18,14 @@ is not keyed "A4" (augmented fourth) because that reads as the note A4.
 from dataclasses import dataclass
 from fractions import Fraction
 
-# Default near-miss tolerance for the waveform repeat chart, in cycles (1 cycle = 360
-# degrees). Change it here; the scripts' defaults, help text and examples all follow.
+# Near-miss tolerance for the waveform repeat chart, in cycles (1 cycle = 360 degrees).
 DEFAULT_TOLERANCE = 0.05
 
-# Base note in Hz (the A below middle C) for anything that needs real frequencies: the
-# beating chart's default, and the beat rates in the waveform repeat chart.
+# The A below middle C.
 BASE_HZ = 220.0
 
-# Harmonics per note that are loud enough to matter. Both charts model harmonic n at 1/n
-# the strength of the note (harmonic 1 is the note itself, harmonic 2 its first
-# overtone). The beating chart uses this many per note by default, and the repeat chart
-# greys out slow beats between harmonics above this one. Real instruments vary: bright
-# sounds (brass, strings, distorted guitar) have strong harmonics well above the 6th.
+# Harmonics per note loud enough to matter, harmonic n at strength 1/n. Real instruments
+# vary: bright sounds (brass, strings, distorted guitar) have strong ones above the 6th.
 HARMONICS = 6
 
 
@@ -48,7 +43,7 @@ class Interval:
     key: str            # short name, case-sensitive: m = minor, M = major, P = perfect...
     name: str
     just: Fraction      # just-intonation ratio, in lowest terms
-    semitones: int      # equal-tempered size
+    semitones: int
 
     @property
     def equal(self):
@@ -117,9 +112,7 @@ class Chord:
         return [INTERVALS_BY_KEY[k] for k in self.keys]
 
 
-# Chords for the waveform repeat chart. A power chord is root, fifth and octave
-# (2 : 3 : 4); a major triad is root, major third and fifth (4 : 5 : 6); a minor triad
-# is root, minor third and fifth (10 : 12 : 15).
+# Power chord 2 : 3 : 4, major triad 4 : 5 : 6, minor triad 10 : 12 : 15.
 CHORDS = [
     Chord("Power Chord", ("P1", "P5", "P8")),
     Chord("Major Triad", ("P1", "M3", "P5")),

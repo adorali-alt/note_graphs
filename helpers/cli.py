@@ -17,10 +17,8 @@ from pathlib import Path
 
 from helpers.interval_data import INTERVAL_KEYS
 
-# Keys that used to exist, and what they are called now.
 RENAMED_KEYS = {"d5": "TT"}
 
-# Charts are saved in plots/ at the repository root, unless -o or -d says otherwise.
 OUT_DIR = Path(__file__).resolve().parent.parent / "plots"
 
 
@@ -64,7 +62,7 @@ def pyplot(args):
     """Import matplotlib.pyplot with a backend that suits args.show, and return it."""
     import matplotlib
     if not args.show:
-        matplotlib.use("Agg")           # no window needed when only saving
+        matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     return plt
 

@@ -124,13 +124,13 @@ def pattern(justs, equals, *, name, text, tolerance, window, flipped=True,
             base_hz=220.0, faint_above=6):
     """The Pattern for notes at just ratios `justs` (Fractions, first = 1) above the
     base, whose equal-tempered ratios are `equals`."""
-    q = math.lcm(*(j.denominator for j in justs))     # base cycles in one pattern
-    counts = [int(j * q) for j in justs]               # each note's cycles in it
+    q = math.lcm(*(j.denominator for j in justs))
+    counts = [int(j * q) for j in justs]
     ratios = [float(j) for j in justs]
     # Equal-temperament beats between every two notes. Notes at exact ratio a/b (lowest
     # terms) lock the lower note's a-th harmonic onto the upper note's b-th; in equal
     # temperament those drift apart at base_hz * |b*e_hi - a*e_lo| beats a second.
-    beats = []                   # (too faint?, beats per base cycle)
+    beats = []
     for lo in range(len(justs)):
         for hi in range(lo + 1, len(justs)):
             rel = justs[hi] / justs[lo]

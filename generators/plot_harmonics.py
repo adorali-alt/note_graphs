@@ -31,6 +31,13 @@ bigger share of its roughness comes from its upper harmonics: about 72% at A2 ag
 The bar scale is the largest total any interval reaches from A1 to A6 under the same
 settings, so bars in different intervals' charts compare directly.
 
+--level DB weights each harmonic by how loud it sounds (ISO 226, helpers/loudness.py)
+with each note's fundamental at DB dB SPL, instead of by 1/n. The ear is much less
+sensitive low down, so low pairs count for less: the fundamentals' share shrinks, most
+in the low rows. The file name gets the level (..._minor_second_70db.png) and the bar
+scale is recomputed under the same weighting, so compare loudness-weighted charts with
+each other, not with unweighted ones.
+
 See the limitations in helpers/hearing.py.
 
 Run with --help for the options. Requires matplotlib.
@@ -44,19 +51,21 @@ from helpers.cli import (add_output_args, finish,
 from helpers.hearing import (ROUGHNESS_UNIT, harmonic_pairs, nearest_pairs,
                              roughness, total_roughness, zones_at)
 from helpers.interval_data import BASE_HZ, HARMONICS, INTERVAL_KEYS, INTERVALS, INTERVALS_BY_KEY
+from helpers.loudness import DEFAULT_LEVEL
 from helpers.notes import note_name, ordinal
 
 DEFAULT_INTERVAL = "m2"
-X_MAX = SEPARATION_AXIS_MAX     # strip scale, in ERBs
-SCALE_PITCHES = [55 * 2 ** (k / 12) for k in range(61)]     # A1 .. A6, every semitone
+X_MAX = SEPARATION_AXIS_MAX
+SCALE_PITCHES = [55 * 2 ** (k / 12) for k in range(61)]
 
 
-def reference_scale(n):
+def reference_scale(n, level=None):
     """The bar scale: the largest total roughness any interval reaches from A1 to A6 with
-    n harmonics, in either tuning. Totals are shown unscaled, in
-    ROUGHNESS_UNIT, and every interval's chart uses this same scale, so charts for
-    different intervals compare directly. Totals beyond it (e.g. -r below A1) widen it."""
-    return max(total_roughness(f, f * ratio, n) for iv in INTERVALS[1:]
+    n harmonics, in either tuning, under the same weighting (level). Totals are shown
+    unscaled, in ROUGHNESS_UNIT, and every interval's chart uses this same scale, so
+    charts for different intervals compare directly. Totals beyond it (e.g. -r below A1)
+    widen it."""
+    return max(total_roughness(f, f * ratio, n, level=level) for iv in INTERVALS[1:]
                for ratio in (float(iv.just), iv.equal) for f in SCALE_PITCHES) * 1.02
 
 
@@ -71,6 +80,7 @@ def parse_args(argv=None):
             "  python3 -m generators.plot_harmonics M3                    # major third\n"
             "  python3 -m generators.plot_harmonics m3 -r 55 110 220      # lower registers\n"
             "  python3 -m generators.plot_harmonics --equal               # equal temperament\n"
+            "  python3 -m generators.plot_harmonics --level 70            # weighted by loudness\n"
             "  python3 -m generators.plot_harmonics --show\n"
             "\n"
             "The interval goes first, before options like -r that take several values.\n"
@@ -92,6 +102,10 @@ def parse_args(argv=None):
                         help="harmonics per note, 1 to 12 (default: %(default)s)")
     parser.add_argument("--equal", action="store_true",
                         help="use the equal-tempered ratio instead of the just one")
+    parser.add_argument("--level", type=float, nargs="?", const=DEFAULT_LEVEL, metavar="DB",
+                        help="weight each harmonic by how loud it sounds (ISO 226), with each "
+                             "note's fundamental at DB dB SPL, 40 to 90 (--level alone: "
+                             f"{DEFAULT_LEVEL}); without it, harmonic n counts 1/n")
     add_output_args(parser, "harmonic_roughness_<interval name>.png")
     args = parser.parse_args(argv)
     if args.interval and args.interval_option and args.interval != args.interval_option:
@@ -99,7 +113,10 @@ def parse_args(argv=None):
                      f"{args.interval_option}")
     args.interval = args.interval or args.interval_option or DEFAULT_INTERVAL
     # Name the file after the interval (see Interval.slug for why not the key).
-    args.filename = f"harmonic_roughness_{INTERVALS_BY_KEY[args.interval].slug}.png"
+    loud = "" if args.level is None else f"_{args.level:g}db"
+    args.filename = f"harmonic_roughness_{INTERVALS_BY_KEY[args.interval].slug}{loud}.png"
+    if args.level is not None and not 40 <= args.level <= 90:
+        parser.error("--level must be between 40 and 90 dB")
     if not 1 <= args.harmonics <= 12:
         parser.error("--harmonics must be between 1 and 12")
     if not all(20 <= f <= 4000 for f in args.registers):
@@ -107,13 +124,14 @@ def parse_args(argv=None):
     return args
 
 
-def register_row(base, ratio, n):
-    """One row of the chart: the interval with its base note at `base` Hz."""
-    pairs = harmonic_pairs(base, base * ratio, n)
+def register_row(base, ratio, n, level=None):
+    """One row of the chart: the interval with its base note at `base` Hz (harmonics
+    weighted by loudness at `level` dB SPL when given)."""
+    pairs = harmonic_pairs(base, base * ratio, n, level)
     by_harmonic = [sum(p.contribution for p in pairs if max(p.i, p.j) == k)
                    for k in range(1, n + 1)]
     return {"base": base, "by_harmonic": by_harmonic, "total": sum(by_harmonic),
-            "nearest": nearest_pairs(base, base * ratio, n, anchor="base")}
+            "nearest": nearest_pairs(base, base * ratio, n, anchor="base", level=level)}
 
 
 def main(argv=None):
@@ -128,14 +146,14 @@ def main(argv=None):
     ratio = iv.equal if args.equal else float(just)
     n = args.harmonics
     tuning = "equal temperament" if args.equal else f"just intonation, {just}"
-    rows = [register_row(base, ratio, n) for base in args.registers]
+    rows = [register_row(base, ratio, n, args.level) for base in args.registers]
 
-    TOTAL_SCALE = reference_scale(n)
+    TOTAL_SCALE = reference_scale(n, args.level)
     SCALE_WIDENED = max(r["total"] for r in rows) > TOTAL_SCALE
     scale = max(TOTAL_SCALE, max(r["total"] for r in rows))
     HARM_COLORS = [ROUGH(0.15 + 0.85 * k / max(n - 1, 1)) for k in range(n)]
 
-    ROW_H, HEAD_H, FOOT_H = 1.35, 2.45, 1.35          # inches
+    ROW_H, HEAD_H, FOOT_H = 1.35, 2.45, 1.35
     fig_h = ROW_H * len(rows) + HEAD_H + FOOT_H
     fig = plt.figure(figsize=(15, fig_h))
     outer = fig.add_gridspec(len(rows), 2, width_ratios=[3.6, 1], hspace=0.5, wspace=0.06,
@@ -161,7 +179,6 @@ def main(argv=None):
                            edgecolor=INK, lw=0.6, zorder=3, clip_on=False)
                 ax.text(x, 0.12, f"{bands:.2f}" + ("›" if bands > X_MAX else ""),
                         ha="center", va="center", fontsize=8, color=INK)
-            # The two harmonics' nearest note names: base note's first, then the upper's.
             low_note, high_note = note_name(i * pair.f1), note_name(j * pair.f2)
             notes = low_note if pair.locked else f"{low_note} vs {high_note}"
             ax.text(0.5, 0.9, notes, transform=ax.transAxes, ha="center", va="center",
@@ -185,7 +202,6 @@ def main(argv=None):
                 ax.text(-0.06, 0.18, f"{base:g} Hz", transform=ax.transAxes, ha="right",
                         va="center", fontsize=8.5, color=INK_2)
 
-        # Total roughness, split by harmonic.
         axr = fig.add_subplot(outer[row_i, 1])
         left = 0
         for k, c in enumerate(r["by_harmonic"]):
@@ -215,10 +231,15 @@ def main(argv=None):
              "isn't the same number. Same scale in every strip.\nNote names are the nearest "
              "equal-tempered notes to each harmonic (base note's first). The bars count every pair of "
              "harmonics, not only the nearest ones shown.\n"
-             "Model limits (helpers/hearing.py): loudness is ignored, so low notes count as loud "
-             "as high ones; below about 125 Hz the roughness curve is extrapolated.",
+             + ("Model limits (helpers/hearing.py): loudness is ignored, so low notes count as "
+                "loud as high ones; below about 125 Hz the roughness curve is extrapolated."
+                if args.level is None else
+                f"Weighted by loudness: each harmonic counted by how loud it sounds (ISO 226), "
+                f"fundamentals at {args.level:g} dB SPL. Below about 125 Hz the roughness "
+                "curve is extrapolated."),
              fontsize=9.5, color=INK_2, va="bottom", linespacing=1.4)
-    fig.suptitle(f"Harmonic roughness: {name} ({tuning}), {n} harmonics per note",
+    weighting = "" if args.level is None else f", loudness-weighted at {args.level:g} dB"
+    fig.suptitle(f"Harmonic roughness: {name} ({tuning}), {n} harmonics per note{weighting}",
                  fontsize=15, color=INK, y=1 - 0.3 / fig_h)
     fig.text(0.5, 1 - 0.75 / fig_h,
              "A harmonic of one note is rough against a harmonic of the other when they share a "

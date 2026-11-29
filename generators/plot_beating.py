@@ -43,6 +43,14 @@ one note can be rough against every harmonic of the other. This chart draws:
 Rows are sorted from the simplest ratio (p x q smallest) to the most complex, like the
 waveform repeat chart. The hearing model (ERB, roughness, zones) is in helpers/hearing.py.
 
+--level DB weights each harmonic by how loud it sounds (ISO 226, helpers/loudness.py),
+with each note's fundamental at DB dB SPL, instead of by 1/n, and saves beating_<DB>db.png.
+The ear is much less sensitive low down, so the middle panel changes most: thirds,
+fourths and fifths still get rougher going down, but level off below about A2 instead of
+climbing, and the minor second is roughest in the middle of the range, not at the
+bottom. Louder playback (say 85 dB) moves the curves back towards the unweighted ones.
+The top panels (two equally loud pure tones) are the same either way.
+
 Run with --help for the options. Requires matplotlib.
 """
 import argparse
@@ -51,22 +59,22 @@ import textwrap
 
 from helpers.chart_style import (EQUAL_COLOR, GRID, INK, INK_2, JUST_COLOR, ROUGH_FILL,
                                  SEPARATION_AXIS_MAX, ZONE_FILL, shade_zones, tidy_axes)
-from helpers.hearing import (COINCIDENT_HZ, ROUGHNESS_UNIT, band_separation, erb,
+from helpers.hearing import (COINCIDENT_HZ, MEASURED_FROM_HZ, ROUGHNESS_UNIT, band_separation, erb,
                              hz_for_bands, nearest_pairs, roughest_hz, roughness,
                              total_roughness, zone_of, zones_at)
 from helpers.cli import add_output_args, finish, pyplot
+from helpers.loudness import DEFAULT_LEVEL
 from helpers.interval_data import (BASE_HZ, HARMONICS, INTERVALS, INTERVALS_BY_KEY,
                                    simplest_first)
 from helpers.notes import note_name
 
-# Intervals traced across registers in the middle panel, with their line colors.
 REGISTER_LINES = [("m2", "#e34948"), ("M2", "#eb6834"), ("m3", "#eda100"),
                   ("M3", "#2a78d6"), ("P4", "#e87ba4"), ("P5", "#008300")]
-X_MAX = SEPARATION_AXIS_MAX         # separation axis, in ERBs
-PITCH_MIN, PITCH_MAX = 55, 1760     # A1 .. A6, for the register panel
+X_MAX = SEPARATION_AXIS_MAX
+PITCH_MIN, PITCH_MAX = 55, 1760
 
 
-def close_pairs(f1, f2, n):
+def close_pairs(f1, f2, n, level=None):
     """[(ERBs apart, loudness, Hz apart, rough?)] pairing each harmonic of the upper note
     (f2) with the nearest harmonic of the base note (f1); a pair is as loud as its
     quieter harmonic. rough? is whether the pair is in the rough zone at its own pitch
@@ -74,7 +82,7 @@ def close_pairs(f1, f2, n):
     frequency apart have no near neighbour and are left out."""
     return [(pr.bands, pr.strength, pr.hz_apart,
              zone_of(pr.i * pr.f1, pr.j * pr.f2).name == "rough")
-            for pr in nearest_pairs(f1, f2, n, anchor="upper")
+            for pr in nearest_pairs(f1, f2, n, anchor="upper", level=level)
             if pr.hz_apart <= f1 / 2 + COINCIDENT_HZ]
 
 
@@ -102,8 +110,26 @@ def zone_edge(f, hz):
                BAND_Y_MAX)
 
 
-def size(loud):                       # marker area: loudest pair 90, faint ones >= 10
-    return max(10, 90 * loud)
+def spread_apart(ys, gap, floor):
+    """Label heights for lines ending at sorted heights ys: neighbours closer than `gap`
+    are pushed apart symmetrically until none overlap, and none sits below `floor`.
+
+    >>> spread_apart([1.0, 1.0, 5.0], gap=1, floor=0)
+    [0.5, 1.5, 5.0]
+    """
+    ys = list(ys)
+    for _ in range(300):
+        for k in range(1, len(ys)):
+            overlap = gap - (ys[k] - ys[k - 1])
+            if overlap > 0:
+                ys[k - 1] -= overlap / 2
+                ys[k] += overlap / 2
+        ys[0] = max(ys[0], floor)
+    return ys
+
+
+def size(loud):
+    return max(10, 90 * min(loud, 1.2))
 
 
 def parse_args(argv=None):
@@ -132,6 +158,7 @@ def parse_args(argv=None):
             "  python3 -m generators.plot_beating --base 110           # an octave lower: rougher\n"
             "  python3 -m generators.plot_beating --base 880           # two octaves higher: cleaner\n"
             "  python3 -m generators.plot_beating --harmonics 1        # pure tones, no overtones\n"
+            "  python3 -m generators.plot_beating --level 70           # weighted by loudness\n"
             "  python3 -m generators.plot_beating --show"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -140,8 +167,16 @@ def parse_args(argv=None):
                         help="frequency of the base note in Hz (default: %(default)s)")
     parser.add_argument("-n", "--harmonics", type=int, default=HARMONICS, metavar="N",
                         help="partials per note, 1 to 12 (default: %(default)s)")
+    parser.add_argument("--level", type=float, nargs="?", const=DEFAULT_LEVEL, metavar="DB",
+                        help="weight each harmonic by how loud it sounds (ISO 226), with each "
+                             "note's fundamental at DB dB SPL, 40 to 90 (--level alone: "
+                             f"{DEFAULT_LEVEL}); without it, harmonic n counts 1/n")
     add_output_args(parser, "beating.png")
     args = parser.parse_args(argv)
+    if args.level is not None:
+        args.filename = f"beating_{args.level:g}db.png"
+        if not 40 <= args.level <= 90:
+            parser.error("--level must be between 40 and 90 dB")
     if not 1 <= args.harmonics <= 12:
         parser.error("--harmonics must be between 1 and 12")
     if not 20 <= args.base <= 2000:
@@ -152,50 +187,47 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     plt = pyplot(args)
-    zones = zones_at(args.base)        # the zones for tones around the base note
+    zones = zones_at(args.base)
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
 
     f1 = args.base
     rows = [{
         "key": iv.key, "name": iv.name, "text": iv.text,
-        "just": close_pairs(f1, f1 * float(iv.just), args.harmonics),
-        "equal": close_pairs(f1, f1 * iv.equal, args.harmonics),
-        "rough_just": total_roughness(f1, f1 * float(iv.just), args.harmonics),
-        "rough_equal": total_roughness(f1, f1 * iv.equal, args.harmonics),
+        "just": close_pairs(f1, f1 * float(iv.just), args.harmonics, args.level),
+        "equal": close_pairs(f1, f1 * iv.equal, args.harmonics, args.level),
+        "rough_just": total_roughness(f1, f1 * float(iv.just), args.harmonics,
+                                      level=args.level),
+        "rough_equal": total_roughness(f1, f1 * iv.equal, args.harmonics, level=args.level),
     } for iv in simplest_first(INTERVALS[1:])]
 
-    # Register sweep: total roughness (just) of each traced interval, base A1 .. A6.
     pitches = [PITCH_MIN * 2 ** (k / 24) for k in range(5 * 24 + 1)]
-    sweep = {key: [total_roughness(f, f * float(INTERVALS_BY_KEY[key].just), args.harmonics) for f in pitches]
+    sweep = {key: [total_roughness(f, f * float(INTERVALS_BY_KEY[key].just), args.harmonics,
+                                   level=args.level) for f in pitches]
              for key, _ in REGISTER_LINES}
-    # Totals are shown unscaled, in ROUGHNESS_UNIT. ROUGH_TOP is only for layout: the
-    # largest total on the chart, which sets the axis lengths.
     ROUGH_TOP = max([max(r["rough_just"], r["rough_equal"]) for r in rows]
                     + [max(v) for v in sweep.values()])
 
     fig = plt.figure(figsize=(14, 18))
-    # Rows: curve and band panels, room for the zone key, register panel, interval rows.
+    LINE = 0.015
+    HEADER_EXTRA = 0 if args.level is None else LINE
     outer = fig.add_gridspec(4, 2, height_ratios=[1.35, 0.38, 1.5, 4], width_ratios=[3, 1.55],
-                             hspace=0.4, wspace=0.14, left=0.12, right=0.97, top=0.885,
+                             hspace=0.4, wspace=0.14, left=0.12, right=0.97, top=0.885 - HEADER_EXTRA,
                              bottom=0.05)
 
 
-
-
-    # ---- Top left: roughness against separation ----------------------------------------
     axc = fig.add_subplot(outer[0, 0])
     shade_zones(axc, zones)
     xs = [X_MAX * k / 400 for k in range(401)]
 
-    def curve(f):                # roughness against ERBs apart, lower tone at f
+    def curve(f):
         return [roughness(f, f + hz_for_bands(f, x)) for x in xs]
 
-    for f, label_x in ((55, 2.3), (880, 1.0)):       # comparison pitches, faint
+    for f, label_x in ((55, 2.3), (880, 1.0)):
         if abs(math.log2(f / args.base)) > 0.5:
             ys_f = curve(f)
             axc.plot(xs, ys_f, color=INK_2, lw=1.2, ls=(0, (1, 1.5)), alpha=0.8, zorder=2)
-            k = round(label_x / X_MAX * (len(xs) - 1))       # label on its own curve
+            k = round(label_x / X_MAX * (len(xs) - 1))
             axc.text(label_x, ys_f[k] + 0.04, f"at {note_name(f)}", ha="left",
                      va="bottom", fontsize=8.5, color=INK_2)
     ys = curve(args.base)
@@ -206,11 +238,11 @@ def main(argv=None):
     axc.annotate(f"roughest at {note_name(args.base)}: {peak:.2f} ERB apart "
                  f"({peak_hz:.0f} Hz, pure tones)", xy=(peak, 1),
                  xytext=(peak + 0.25, 0.93), fontsize=9, color=INK, va="center",
+                 bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.85),
                  arrowprops=dict(arrowstyle="-", color=INK_2, lw=0.8))
     for zone in zones:
         axc.text((zone.low + min(zone.high, X_MAX)) / 2, 1.12, zone.name, ha="center",
                  va="center", fontsize=9, color=INK_2)
-    # What each zone sounds like, as a consequence of the ear's channels.
     zone_handles = [
         Patch(facecolor=ZONE_FILL[z.name], edgecolor=GRID,
               label=textwrap.fill(f"{z.name}: {z.heard_as}. {z.channels[0].upper()}"
@@ -237,17 +269,15 @@ def main(argv=None):
                   loc="left", fontsize=11, color=INK, pad=22)
     axc.set_ylabel("roughness", fontsize=10, color=INK_2)
 
-    # ---- Top right: which intervals are rough at each pitch, in semitones -------------
     axp = fig.add_subplot(outer[0, 1])
-    fs = [55 * 2 ** (k / 40) for k in range(6 * 40 + 1)]          # A1 .. A7
+    fs = [55 * 2 ** (k / 40) for k in range(6 * 40 + 1)]
 
 
-    INTERVAL_TICKS = [(1, "m2"), (2, "M2"), (3, "m3"), (4, "M3"), (7, "P5"), (12, "octave")]
-    for st, _ in INTERVAL_TICKS:      # interval guides, drawn over the rough zone
+    INTERVAL_TICKS = [(1, "m2"), (2, "M2"), (3, "m3"), (4, "M3"), (5, "P4"), (7, "P5"),
+                      (12, "octave")]
+    for st, _ in INTERVAL_TICKS:
         axp.axhline(st, color=INK_2, lw=0.7, alpha=0.45, zorder=2)
-    # Each hearing zone as a swath: intervals whose notes are that far apart.
-    # Where to name each zone: (pitch in Hz, interval in semitones), chosen where it is wide.
-    ZONE_LABEL_AT = {"slow beats": (90, 1.0), "rough": (150, 3.4), "fading": (2000, 1.7),
+    ZONE_LABEL_AT = {"slow beats": (90, 1.0), "rough": (175, 3.4), "fading": (2000, 1.7),
                      "separate bands": (900, 6.0)}
 
 
@@ -257,19 +287,29 @@ def main(argv=None):
         highs = [zone_edge(f, zs[k].hz_high) for f, zs in zip(fs, zones_by_pitch)]
         axp.fill_between(fs, lows, highs, color=ZONE_FILL[zone.name], lw=0, zorder=1)
         if zone.low > 0:
-            axp.plot(fs, lows, color=INK_2, lw=1.1, zorder=1.5)   # zone edges: the main lines
+            axp.plot(fs, lows, color=INK_2, lw=1.1, zorder=1.5)
         pitch, label_y = ZONE_LABEL_AT[zone.name]
         axp.text(pitch, label_y, zone.name, ha="center", va="center",
                  fontsize=8.5, color=INK_2, zorder=4)
-    # One ERB, as a thin reference: the width of one of the ear's filters.
+    axp.axvspan(55, MEASURED_FROM_HZ, facecolor="none", edgecolor=INK_2, hatch="////",
+                lw=0, alpha=0.35, zorder=1.6)
+    axp.axvline(MEASURED_FROM_HZ, color=INK_2, lw=0.8, zorder=1.6)
+    axp.text(math.sqrt(55 * MEASURED_FROM_HZ), 19, f"extrapolated\nbelow {MEASURED_FROM_HZ} Hz",
+             ha="center", va="center", fontsize=7.5,
+             color=INK, zorder=4, linespacing=1.15,
+             bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85))
     axp.plot(fs, [semitones_above(f, erb(f)) for f in fs], color=INK, lw=0.9,
              ls=(0, (6, 2, 1, 2)), zorder=3)
+    # TODO: consider removing the dashed "roughest interval" line. It isn't measured data:
+    # it's derived from Sethares' straight-line fit (and extrapolated below
+    # MEASURED_FROM_HZ), it adds little beyond the zone shading, and it draws attention
+    # it doesn't earn. Removing it means also removing its annotation below and the
+    # "roughest separation" entry in the legend at the end of main().
     axp.plot(fs, [semitones_above(f, roughest_hz(f)) for f in fs], color=INK, lw=1.2, ls="--",
              zorder=3)
     axp.axvline(args.base, color=INK_2, lw=1, ls=":", zorder=2)
     axp.text(args.base * 1.06, 18, f"base\n{note_name(args.base)}", fontsize=8.5,
              color=INK_2, va="center")
-    # Name the two lines with arrows, so each label clearly belongs to a whole line.
     LINE_LABEL = dict(fontsize=8.5, color=INK, ha="center", va="center", zorder=2.5,
                       bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85),
                       arrowprops=dict(arrowstyle="-", color=INK, lw=0.8))
@@ -284,38 +324,39 @@ def main(argv=None):
     axp.set_xticklabels([note_name(f) for f in axp.get_xticks()])
     axp.set_ylim(BAND_Y_MIN, BAND_Y_MAX)
     axp.set_yticks([st for st, _ in INTERVAL_TICKS])
-    axp.set_yticklabels([label for _, label in INTERVAL_TICKS])
+    # Text, not tick labels: m3, M3 and P4 crowd together on a log scale and need nudging
+    # apart, and tick labels are rebuilt on every draw, which would drop the nudges.
+    from matplotlib.transforms import ScaledTranslation, blended_transform_factory
+    axp.set_yticklabels([])
+    nudge = {"P4": 2.5, "M3": -1.5, "m3": -2.5}
+    at_left = blended_transform_factory(axp.transAxes, axp.transData)
+    for st, label in INTERVAL_TICKS:
+        axp.text(-0.015, st, label, ha="right", va="center", fontsize=8.5, color=INK_2,
+                 transform=at_left + ScaledTranslation(0, nudge.get(label, 0) / 72,
+                                                        fig.dpi_scale_trans))
     axp.minorticks_off()
     tidy_axes(axp, "pitch of the lower note")
-    axp.set_ylabel("interval above it", fontsize=10, color=INK_2)
+    # With no tick labels to push it out, the title needs its own padding past the names.
+    axp.set_ylabel("interval above it", fontsize=10, color=INK_2, labelpad=38)
     axp.set_title("Which intervals are rough at each pitch (pure tones)",
                   loc="left", fontsize=11, color=INK, pad=22)
     axp.text(0, -0.3, "How to read it: pick a pitch, read up. An interval in the pink\n"
              "zones sounds rough there. The zones shrink (in semitones) as\n"
              "pitch rises, because a filter is a smaller share of a higher\n"
-             "note.",
+             f"note. Hatched: below {MEASURED_FROM_HZ} Hz (about {note_name(MEASURED_FROM_HZ)}), "
+             "where no\nmeasurements exist and the curves are extrapolated.",
              transform=axp.transAxes, fontsize=8.5, color=INK_2, va="top",
              linespacing=1.3)
 
-    # ---- Middle: the same intervals in different registers -----------------------------
     axg = fig.add_subplot(outer[2, :])
     for key, color in REGISTER_LINES:
         vals = sweep[key]
         axg.plot(pitches, vals, color=color, lw=2, zorder=3)
         axg.scatter([pitches[-1]], [vals[-1]], s=24, color=color, zorder=4)
-    # Direct labels at the right end. Where lines end close together, spread the labels
-    # apart evenly around them (pairwise relaxation) and draw a short leader to each line.
-    LABEL_GAP = 0.075 * ROUGH_TOP
     ends = sorted((sweep[key][-1], key) for key, _ in REGISTER_LINES)
-    ys = [y for y, _ in ends]
-    for _ in range(300):
-        for k in range(1, len(ys)):
-            overlap = LABEL_GAP - (ys[k] - ys[k - 1])
-            if overlap > 0:
-                ys[k - 1] -= overlap / 2
-                ys[k] += overlap / 2
-        ys[0] = max(ys[0], 0.05 * ROUGH_TOP)          # keep clear of the x-axis labels
-    for (y_line, key), y in zip(ends, ys):
+    label_ys = spread_apart([y for y, _ in ends], gap=0.075 * ROUGH_TOP,
+                            floor=0.05 * ROUGH_TOP)
+    for (y_line, key), y in zip(ends, label_ys):
         if abs(y - y_line) > 0.01 * ROUGH_TOP:
             axg.plot([PITCH_MAX, PITCH_MAX * 1.025], [y_line, y], color=INK_2, lw=0.7,
                      clip_on=False)
@@ -324,17 +365,25 @@ def main(argv=None):
     axg.axvline(args.base, color=INK_2, lw=1, ls=":", zorder=2)
     axg.text(args.base * 1.03, 1.06 * ROUGH_TOP, f"base note in the rows below ({note_name(args.base)})",
              fontsize=8.5, color=INK_2, va="bottom")
-    axg.text(PITCH_MIN * 1.06, 0.03 * ROUGH_TOP,
-             "Low down, the ear's filters are wide in musical\n"
-             "terms, so thirds and fourths turn rough, and\n"
-             "fifths too below about A2. Below ~125 Hz the\n"
-             "curve is extrapolated: least certain region.",
-             fontsize=9, color=INK, va="bottom")
+    low_note = ("Low down, the ear's filters are wide in musical\n"
+                "terms, so thirds and fourths turn rough, and\n"
+                "fifths too below about A2. Below ~125 Hz the\n"
+                "curve is extrapolated: least certain region." if args.level is None else
+                "Thirds, fourths and fifths still roughen going\n"
+                "down, but level off below about A2: the ear is\n"
+                "less sensitive there, so the lowest harmonics\n"
+                "count for less. Below ~125 Hz: extrapolated.")
+    axg.text(PITCH_MIN * 1.06, 0.03 * ROUGH_TOP, low_note,
+             fontsize=9, color=INK, va="bottom", zorder=5,
+             bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.85))
     axg.annotate("Up high a filter is only a couple of semitones wide: wider\n"
                  "intervals clean up, but the minor second stays inside it.",
                  xy=(PITCH_MAX * 0.8, sweep["m2"][-11]),
-                 xytext=(PITCH_MAX * 0.5, 0.85 * ROUGH_TOP),
-                 ha="center", fontsize=9, color=INK,
+                 # Weighted, the minor second stays high until A5: go above every curve.
+                 xytext=((PITCH_MAX * 0.5, 0.85 * ROUGH_TOP) if args.level is None else
+                         (PITCH_MAX * 0.97, 1.0 * ROUGH_TOP)),
+                 ha="center" if args.level is None else "right", fontsize=9, color=INK,
+                 bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.85),
                  arrowprops=dict(arrowstyle="-", color=INK_2, lw=0.8))
     octave_axis(axg, PITCH_MIN, PITCH_MAX)
     axg.set_ylim(0, 1.12 * ROUGH_TOP)
@@ -346,12 +395,9 @@ def main(argv=None):
     axg.set_title("Same interval, different register: roughness as the whole interval moves "
                   "up the keyboard", loc="left", fontsize=11, color=INK, pad=10)
 
-    # ---- Bottom: each interval's harmonic pairs on the separation scale ----------------
     inner = outer[3, :].subgridspec(1, 3, width_ratios=[3, 1.05, 0.5], wspace=0.06)
     axb = fig.add_subplot(inner[0, 0], sharex=axc)
-    # No zone shading here: each dot is a pair of harmonics at its own pitch, and zone
-    # edges (in ERBs) differ with pitch, so a dark ring marks the pairs that are rough
-    # where they actually are.
+    # No zone shading: zone edges depend on each pair's own pitch, so rings mark rough pairs.
     axb.grid(axis="x", color=GRID, lw=0.8)
     axb.set_axisbelow(True)
 
@@ -359,12 +405,12 @@ def main(argv=None):
     for i, r in enumerate(rows):
         axb.axhline(i + 0.5, color=GRID, lw=0.8, zorder=0.5)
         for kind, dy, color in (("just", -0.16, JUST_COLOR), ("equal", 0.16, EQUAL_COLOR)):
-            merged = {}                   # pairs at the same separation make one dot
+            dots_by_separation = {}
             for bands, loud, hz, rough in r[kind]:
                 if hz > COINCIDENT_HZ:
-                    old_loud, old_rough = merged.get(round(bands, 4), (0, False))
-                    merged[round(bands, 4)] = (old_loud + loud, old_rough or rough)
-            pts = sorted(merged.items())
+                    old_loud, old_rough = dots_by_separation.get(round(bands, 4), (0, False))
+                    dots_by_separation[round(bands, 4)] = (old_loud + loud, old_rough or rough)
+            pts = sorted(dots_by_separation.items())
             axb.scatter([min(b, X_MAX * 0.995) for b, _ in pts], [i + dy] * len(pts),
                         s=[size(l) for _, (l, _) in pts], color=color,
                         edgecolors=[INK if rough else "white" for _, (_, rough) in pts],
@@ -382,7 +428,6 @@ def main(argv=None):
                   f"{'s' if args.harmonics > 1 else ''} per note",
                   loc="left", fontsize=11, color=INK, pad=10)
 
-    # Total roughness: grouped bars, just above equal temperament.
     axr = fig.add_subplot(inner[0, 1], sharey=axb)
     for i, r in enumerate(rows):
         axr.axhline(i + 0.5, color=GRID, lw=0.8, zorder=0.5)
@@ -399,7 +444,6 @@ def main(argv=None):
     axr.text(0.0, -0.65, "total roughness\n(same units as above)", ha="left", va="center",
              fontsize=9, color=INK_2)
 
-    # Locked column: pairs that land exactly on each other (no beating at all).
     axl = fig.add_subplot(inner[0, 2], sharey=axb)
     for i, r in enumerate(rows):
         axl.axhline(i + 0.5, color=GRID, lw=0.8)
@@ -412,24 +456,36 @@ def main(argv=None):
     axl.text(0.45, -0.65, "locked\npairs", ha="center", va="center", fontsize=9, color=INK_2)
     axl.axis("off")
 
-    fig.text(0.12, 0.004,
-             "Model limits (helpers/hearing.py): loudness is ignored, so low notes count as "
-             "loud as high ones although the ear is less sensitive low down; harmonic n is "
-             "assumed\nat strength 1/n, and each pair is weighted by its quieter harmonic "
-             "(Sethares); below about 125 Hz the roughness curve is extrapolated. Scores "
-             "are relative, not in aspers.",
+    limits = ("Model limits (helpers/hearing.py): loudness is ignored, so low notes count as "
+              "loud as high ones although the ear is less sensitive low down; harmonic n is "
+              "assumed\nat strength 1/n, and each pair is weighted by its quieter harmonic "
+              "(Sethares); below about 125 Hz the roughness curve is extrapolated. Scores "
+              "are relative, not in aspers." if args.level is None else
+              "Weighted by loudness: harmonic n at amplitude 1/n, each counted by how loud it "
+              f"sounds (ISO 226), with fundamentals at {args.level:g} dB SPL; each pair is "
+              "weighted by its quieter\nharmonic (Sethares). Below about 125 Hz the roughness "
+              "curve is extrapolated. Scores are relative, not in aspers; compare with other "
+              "charts at the same level.")
+    fig.text(0.12, 0.004, limits,
              fontsize=8.5, color=INK_2, va="bottom", linespacing=1.3)
-    fig.suptitle("Why some intervals sound rough: the ear's auditory filters", fontsize=15,
+    fig.suptitle("Why some intervals sound rough: the ear's auditory filters"
+                 + ("" if args.level is None else f" (loudness-weighted at {args.level:g} dB)"),
+                 fontsize=15,
                  color=INK, y=0.975)
-    fig.text(0.5, 0.954,
-             "The ear sorts sound into frequency channels. Two tones in the same channel swell "
-             "and fade together; for pure tones it sounds roughest about 18 Hz apart at A1, "
-             "rising to about 50 Hz at A6.",
-             ha="center", fontsize=10.5, color=INK_2)
-    fig.text(0.5, 0.939,
-             "A channel (one ERB) is about 31 Hz wide at A1 and 48 Hz at A3, widening higher up: "
-             "the same interval sounds rougher low down and cleaner up high.",
-             ha="center", fontsize=10.5, color=INK_2)
+    # One text per line: a wrapped text grows upward from its baseline, over the line above.
+    subtitle = [
+        "The ear sorts sound into frequency channels. Two tones in the same channel swell "
+        "and fade together; for pure tones it sounds roughest about 18 Hz apart at A1, "
+        "rising to about 50 Hz at A6.",
+        "A channel (one ERB) is about 31 Hz wide at A1 and 48 Hz at A3, widening higher up: "
+        "the same interval sounds rougher low down and cleaner up high.",
+    ]
+    if args.level is not None:
+        subtitle.append("Counting loudness, low harmonics are quieter to the ear, so the low "
+                        "register is less rough than filter widths alone suggest (middle "
+                        "panel).")
+    for k, line in enumerate(subtitle):
+        fig.text(0.5, 0.954 - LINE * k, line, ha="center", fontsize=10.5, color=INK_2)
     handles = [
         Line2D([], [], ls="", marker="o", ms=8, color=JUST_COLOR, mec="white",
                label="just intonation"),
@@ -442,7 +498,7 @@ def main(argv=None):
         Line2D([], [], ls="", marker="o", ms=8, color="white", mec=INK, mew=1.6,
                label="dark ring = rough at its own pitch"),
     ]
-    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.932), ncol=6,
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.932 - HEADER_EXTRA), ncol=6,
                frameon=False, fontsize=9.5, labelcolor=INK)
 
     finish(fig, args)

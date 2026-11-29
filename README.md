@@ -10,21 +10,26 @@ generators/   one script per chart (run as modules, see below)
   plot_circle.py       octave circle: just vs equal temperament
   plot_repeat.py       how quickly two notes' waves line up again (intervals and chords)
   plot_beating.py      why intervals sound rough: the ear's auditory filters
+                       (--level DB weights harmonics by loudness, here and in
+                       plot_harmonics.py and plot_power_chord.py)
   plot_harmonics.py    harmonic roughness, harmonic by harmonic, register by register
   plot_string.py       animated plucked string: its modes (harmonics) and their sum (GIF)
-  plot_power_chord.py  animated power chord on three strings: shared harmonics (GIF)
+  plot_power_chord.py  animated power chord on three strings: shared harmonics (GIF);
+                       --third adds the major third (2 : 3 : 4 : 5)
   plot_takagi.py       strings stacked an octave apart, each half as tall: the Takagi fractal
   plot_intervals.py    terminal bar chart (standard library only)
   plot_numberline.py   terminal number line (standard library only)
 helpers/      shared code the generators import
   interval_data.py     the intervals, chords and shared defaults (edit ratios here)
   hearing.py           the hearing model: ERB filter widths, roughness, zones
+  loudness.py          ISO 226 equal-loudness contours: how loud each harmonic sounds
   waveforms.py         how waves line up: repeats, near misses, flips, envelope
   notes.py             note names and ordinals
   strings.py           an ideal plucked string: mode shapes and pluck amplitudes
   chart_style.py       colours and axis styling shared by every chart
   cli.py               -o/-d/--show options, interval keys, saving or showing a figure
 plots/        generated PNGs (and the animated GIFs)
+tests/        unit tests, doctests and chart smoke tests (see below)
 run_all.py    regenerate every chart
 install_deps.py, requirements.txt   install matplotlib if it's missing
 ```
@@ -41,6 +46,21 @@ python3 -m generators.plot_harmonics -i P5 --show
 ```
 
 Add `--help` to any generator for its options.
+
+## Tests
+
+From the repository root, with the standard library's unittest (no extra install):
+
+```
+python3 -m unittest                      # everything, about a minute (renders charts)
+NOTE_GRAPHS_FAST=1 python3 -m unittest   # skip chart rendering: under a second
+python3 -m unittest tests.test_hearing   # one file
+```
+
+`tests/test_doctests.py` runs every docstring example in `helpers/` and `generators/`.
+To look at a chart after a change, `python3 -m tests.preview_frames plot_power_chord
+--third` renders it into `tests/_previews/` (ignored by git), with a few frames of an
+animation saved as PNGs.
 
 ## Reference
 

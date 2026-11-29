@@ -68,7 +68,7 @@ from helpers.interval_data import (BASE_HZ, CHORDS, DEFAULT_TOLERANCE, HARMONICS
 from helpers.notes import note_name, ordinal
 from helpers.waveforms import envelope, fundamental_heard, pattern, swell_roughness
 
-ENV_SMOOTH, ENV_ROUGH = (0.80, 0.80, 0.80), (0.18, 0.18, 0.18)   # envelope shading range
+ENV_SMOOTH, ENV_ROUGH = (0.80, 0.80, 0.80), (0.18, 0.18, 0.18)
 
 
 def envelope_color(rough):
@@ -156,13 +156,13 @@ def main(argv=None):
         ax = fig.add_subplot(gs[i, 0], sharex=axes[0] if axes else None)
         axes.append(ax)
         q, ratios = r.q, r.ratios
-        amp = 1 / len(ratios)            # each note's height, so the sum peaks at 1
-        if i == n_intervals:             # first chord row: set it off from the intervals
+        amp = 1 / len(ratios)
+        if i == n_intervals:
             ax.spines["top"].set_visible(True)
             ax.spines["top"].set_color(INK_2)
 
         if q <= T:
-            ax.axvspan(0, q, color=SHADE, zorder=0)                 # one full pattern
+            ax.axvspan(0, q, color=SHADE, zorder=0)
             for k in range(1, T // q + 1):
                 ax.axvline(k * q, color=INK, lw=1.2 if k == 1 else 0.8,
                            ls="--" if k == 1 else ":", zorder=2)
@@ -179,20 +179,16 @@ def main(argv=None):
         # Wave sum envelope: the sum swells and fades inside |sum of amp * e^(2 pi i r t)|. For two
         # notes that is |cos(pi (r-1) t)|.
         env = [envelope(ratios, t) for t in ts]
-        # Heard as a swell when the closest pair of notes shares one channel of the ear.
         rough = swell_roughness(ratios, BASE_HZ)
         env_style = dict(color=envelope_color(rough), lw=1 + 0.5 * rough, zorder=3.5)
         ax.plot(ts, env, **env_style)
         ax.plot(ts, [-e for e in env], **env_style)
 
-        # Near misses: a dotted line, a hollow marker where the sum crosses zero, and the
-        # combined phase error in degrees in the band above the waves.
-        labels = []                     # (time, text, color), drawn together below
+        labels = []
         for t, err in r.near:
             ax.plot([t, t], [-1.1, 1.12], color=INK_2, lw=0.9, ls=(0, (1, 2)), zorder=2)
             ax.plot([t], [0], marker="o", ms=6, mfc="white", mec=INK, mew=1.2, zorder=5)
             labels.append((t, f"{err * 360:.0f}° off", INK_2))
-        # Flipped near misses: same treatment with a hollow diamond; exact flips get a filled one.
         for t, err in r.flip_near:
             ax.plot([t, t], [-1.1, 1.12], color=INK_2, lw=0.9, ls=(0, (1, 2)), zorder=2)
             ax.plot([t], [0], marker="D", ms=5.5, mfc="white", mec=INK, mew=1.2, zorder=5)
@@ -201,8 +197,7 @@ def main(argv=None):
             ax.plot([t, t], [-1.1, 1.12], color=INK, lw=0.9, ls="-.", zorder=2)
             ax.plot([t], [0], marker="D", ms=5.5, mfc=INK, mec=INK, mew=1.2, zorder=5)
             labels.append((t, "flipped", INK))
-        # Centre each label on its line; when two lines are close, push their labels apart
-        # (left one ends at its line, right one starts at its line).
+        # Close lines: the left label ends at its line and the right one starts at its own.
         labels.sort()
         align = ["center"] * len(labels)
         for k in range(1, len(labels)):
@@ -245,12 +240,11 @@ def main(argv=None):
     axes[0].set_title("Sound waves, 8 cycles of the base note", loc="left", fontsize=11,
                       color=INK, pad=10)
 
-    # Right panel: cycles of each note in one repeating pattern, plus the equal-temperament columns.
     COL_CENTS, COL_SLIP, COL_BEAT = 1.08, 1.34, 1.64
     axb = fig.add_subplot(gs[:, 1])
     for i, r in enumerate(rows):
         n = len(r.counts)
-        h = 0.66 / n                                         # bar height per note
+        h = 0.66 / n
         for k, c in enumerate(r.counts):
             y = i - 0.33 + h * (k + 0.5)
             axb.barh(y, c, height=h * 0.85, color=note_color(k))

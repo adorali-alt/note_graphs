@@ -23,10 +23,13 @@ def parse_args(argv=None):
             "  interval_circle.png             octave circle, just vs equal temperament\n"
             "  waveform_repeat.png             how quickly two notes' waves line up again\n"
             "  beating.png                     why intervals sound rough: the ear's filters\n"
+            "  beating_70db.png                the same, each harmonic weighted by loudness\n"
             "  harmonic_roughness_<NAME>.png   harmonic roughness for --interval, named after\n"
-            "                                  the interval, e.g. ..._minor_second.png\n"
+            "                                  the interval, e.g. ..._minor_second.png,\n"
+            "                                  and ..._70db.png weighted by loudness\n"
             "  string_modes.gif                a plucked string's modes and their sum (animated)\n"
             "  power_chord_strings.gif         a power chord on three strings, 2 : 3 : 4 (animated)\n"
+            "  major_chord_strings.gif         the same with the major third added, 2 : 3 : 4 : 5\n"
             "  takagi_curve.png                strings stacked in octaves: the Takagi fractal\n"
             "\n"
             "Each chart has more options of its own: run one generator by itself, from this\n"
@@ -69,15 +72,16 @@ def main(argv=None):
         sys.exit("matplotlib is not installed. Run `python3 install_deps.py` "
                  "(it is in this folder) and try again.")
 
-    # Each generator names its own file; run_all only says which folder, and passes on
-    # the options that belong to one chart.
     out = ["-d", args.outdir]
     jobs = [
         ("generators.plot_circle", out),
         ("generators.plot_beating", out),
+        ("generators.plot_beating", ["--level", *out]),
         ("generators.plot_harmonics", [args.interval, *out]),
+        ("generators.plot_harmonics", [args.interval, "--level", *out]),
         ("generators.plot_string", out),
         ("generators.plot_power_chord", out),
+        ("generators.plot_power_chord", ["--third", *out]),
         ("generators.plot_takagi", out),
         ("generators.plot_repeat", ["--tolerance", str(args.tolerance), *out]
          + ([] if args.flipped else ["--no-flipped"])),

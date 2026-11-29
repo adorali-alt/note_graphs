@@ -2,16 +2,31 @@
 import math
 
 NOTE_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"]
+SHARP_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
+
+# Major keys written with sharps (and C, with neither); the others are written with flats.
+SHARP_KEYS = {"C", "G", "D", "A", "E", "B", "F♯"}
 
 
-def note_name(hz):
-    """Nearest equal-tempered note name with octave number (A4 = 440 Hz).
+def note_name(hz, sharps=False):
+    """Nearest equal-tempered note name with octave number (A4 = 440 Hz). Black keys are
+    named as flats unless sharps is True.
 
-    >>> note_name(220), note_name(44), note_name(14.67)
-    ('A3', 'F1', 'B♭-1')
+    >>> note_name(220), note_name(44), note_name(14.67), note_name(207.65, sharps=True)
+    ('A3', 'F1', 'B♭-1', 'G♯3')
     """
     midi = round(69 + 12 * math.log2(hz / 440))
-    return f"{NOTE_NAMES[midi % 12]}{midi // 12 - 1}"
+    names = SHARP_NAMES if sharps else NOTE_NAMES
+    return f"{names[midi % 12]}{midi // 12 - 1}"
+
+
+def uses_sharps(hz):
+    """Whether the major key on this note is written with sharps (E major: G♯, not A♭).
+
+    >>> uses_sharps(82.41), uses_sharps(87.31)
+    (True, False)
+    """
+    return note_name(hz).rstrip("-0123456789") in SHARP_KEYS
 
 
 def ordinal(n):

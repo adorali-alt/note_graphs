@@ -10,7 +10,7 @@ from helpers.interval_data import INTERVALS
 data = [(iv.name, float(iv.just), iv.equal) for iv in INTERVALS]
 
 WIDTH = 50           # bar width in characters at ratio 2.0
-LO, HI = 1.0, 2.0    # axis range
+LO, HI = 1.0, 2.0
 label_w = max(len(name) for name, _, _ in data)
 
 

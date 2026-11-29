@@ -3,23 +3,20 @@ everywhere. What the hearing zones are lives in hearing.py; this module only say
 to draw things.
 """
 INK, INK_2, GRID = "#191919", "#666666", "#cdcdcd"   # text, secondary text, rules
-SHADE = "#eaeaea"                                    # neutral background blocks
+SHADE = "#eaeaea"
 
-# The notes of an interval or chord: base (lowest), upper, and a third note in chords.
-BASE_COLOR, UPPER_COLOR, THIRD_COLOR = "#257de0", "#f47230", "#1baf7a"
-NOTE_COLORS = [BASE_COLOR, UPPER_COLOR, THIRD_COLOR]
+# An interval's or chord's notes, lowest first.
+BASE_COLOR, UPPER_COLOR, THIRD_COLOR, FOURTH_COLOR = "#257de0", "#f47230", "#1baf7a", "#c2399a"
+NOTE_COLORS = [BASE_COLOR, UPPER_COLOR, THIRD_COLOR, FOURTH_COLOR]
 
-# The two tuning systems, wherever they are compared.
 JUST_COLOR, EQUAL_COLOR = "#1baf7a", "#6250d6"
 
-# Roughness: the rough-zone fill, and a light-to-dark ramp for "how rough".
 ROUGH_FILL = "#fbe3dc"
 ROUGH_RAMP = ["#fbe3dc", "#e34948", "#7a1515"]
 
 # Charts that measure separation in auditory filter widths (ERBs) show 0 to this many.
 SEPARATION_AXIS_MAX = 3.0
 
-# Background fill for each hearing zone, by zone name.
 ZONE_FILL = {
     "slow beats": "#f1f1f1",
     "rough": ROUGH_FILL,

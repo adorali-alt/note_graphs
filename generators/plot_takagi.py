@@ -47,10 +47,10 @@ from helpers.cli import add_output_args, finish, pyplot
 from helpers.notes import note_name
 from helpers.strings import LOW_E_HZ
 
-DEFAULT_LEVELS = 6           # strings shown building the curve, one row each
-DEFAULT_WEIGHT = 0.5         # each octave's height relative to the one below
+DEFAULT_LEVELS = 6
+DEFAULT_WEIGHT = 0.5
 FULL_LEVELS = 30             # strings added for "the whole curve": far below a pixel
-ZOOMS = 3                    # zoom panels: halves, quarters, eighths
+ZOOMS = 3
 POINTS = 4097                # samples per panel: 2^12 + 1 lands on every corner shown
 
 
@@ -155,7 +155,6 @@ def main(argv=None):
     left = outer[0].subgridspec(n, 1, hspace=0.35)
     right = outer[1].subgridspec(2, ZOOMS, height_ratios=[1.5, 1], hspace=0.5, wspace=0.25)
 
-    # --- Left: build the curve one string at a time. ---
     running = np.zeros_like(t)
     for k in range(n):
         layer = w ** k * tent(2 ** k * t)
@@ -185,7 +184,6 @@ def main(argv=None):
         if k == n - 1:
             ax.set_xlabel("time, in cycles of string 1", fontsize=9.5, color=INK_2)
 
-    # --- Right, top: the whole curve. ---
     axf = fig.add_subplot(right[0, :])
     axf.plot(t, full, color=INK, lw=0.9)
     axf.set_xlim(0, 1)
@@ -206,7 +204,6 @@ def main(argv=None):
                      fontsize=8.5, color=INK_2, arrowprops=dict(arrowstyle="-", color=INK_2,
                                                                  lw=0.7))
 
-    # --- Right, bottom: zoom in, remove the ramp, scale up: the whole curve again. ---
     for m in range(1, ZOOMS + 1):
         ax = fig.add_subplot(right[1, m - 1])
         zoomed = takagi(t / 2 ** m, FULL_LEVELS, w)
