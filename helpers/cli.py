@@ -29,10 +29,11 @@ def add_output_args(parser, filename):
     is saved as DIR/filename; a generator may change args.filename after parsing (for
     example to name the file after its interval)."""
     parser.set_defaults(filename=filename)
+    kind = Path(filename).suffix.lstrip(".").upper() or "image"
     parser.add_argument("-o", "--output", metavar="FILE",
-                        help=f"PNG file to write (default: DIR/{filename})")
+                        help=f"{kind} file to write (default: DIR/{filename})")
     parser.add_argument("-d", "--outdir", type=Path, default=OUT_DIR, metavar="DIR",
-                        help="folder for the PNG when -o isn't given, created if needed "
+                        help=f"folder for the {kind} when -o isn't given, created if needed "
                              "(default: plots/ in the repository)")
     parser.add_argument("--show", action="store_true",
                         help="open an interactive window instead of saving a file")
@@ -79,6 +80,23 @@ def finish(fig, args):
     out = output_path(args)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=150, facecolor="white", bbox_inches="tight")
+    plt.close(fig)
+    print(f"saved {out}")
+    return out
+
+
+def finish_animation(anim, fig, args, fps, dpi=100):
+    """Like finish, for a matplotlib FuncAnimation: play it in a window, or save it as
+    a looping GIF (with Pillow, which matplotlib already depends on)."""
+    import matplotlib.pyplot as plt
+    from matplotlib.animation import PillowWriter
+    if args.show:
+        plt.show()
+        return None
+    out = output_path(args)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    anim.save(out, writer=PillowWriter(fps=fps), dpi=dpi,
+              savefig_kwargs={"facecolor": "white"})
     plt.close(fig)
     print(f"saved {out}")
     return out

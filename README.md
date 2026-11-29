@@ -11,6 +11,9 @@ generators/   one script per chart (run as modules, see below)
   plot_repeat.py       how quickly two notes' waves line up again (intervals and chords)
   plot_beating.py      why intervals sound rough: the ear's auditory filters
   plot_harmonics.py    harmonic roughness, harmonic by harmonic, register by register
+  plot_string.py       animated plucked string: its modes (harmonics) and their sum (GIF)
+  plot_power_chord.py  animated power chord on three strings: shared harmonics (GIF)
+  plot_takagi.py       strings stacked an octave apart, each half as tall: the Takagi fractal
   plot_intervals.py    terminal bar chart (standard library only)
   plot_numberline.py   terminal number line (standard library only)
 helpers/      shared code the generators import
@@ -18,10 +21,11 @@ helpers/      shared code the generators import
   hearing.py           the hearing model: ERB filter widths, roughness, zones
   waveforms.py         how waves line up: repeats, near misses, flips, envelope
   notes.py             note names and ordinals
+  strings.py           an ideal plucked string: mode shapes and pluck amplitudes
   chart_style.py       colours and axis styling shared by every chart
   cli.py               -o/-d/--show options, interval keys, saving or showing a figure
-plots/        generated PNGs
-run_all.py    regenerate every PNG chart
+plots/        generated PNGs (and the animated GIFs)
+run_all.py    regenerate every chart
 install_deps.py, requirements.txt   install matplotlib if it's missing
 ```
 

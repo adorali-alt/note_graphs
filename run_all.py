@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate every PNG chart with one command.
+"""Regenerate every chart (PNGs and the animated GIFs) with one command.
 
 Run with --help for the options and the list of files. Requires matplotlib.
 """
@@ -17,7 +17,7 @@ DEFAULT_INTERVAL = "m2"
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        description="Regenerate every PNG chart, by running each generator in generators/.",
+        description="Regenerate every chart, by running each generator in generators/.",
         epilog=(
             "charts written (in DIR):\n"
             "  interval_circle.png             octave circle, just vs equal temperament\n"
@@ -25,6 +25,9 @@ def parse_args(argv=None):
             "  beating.png                     why intervals sound rough: the ear's filters\n"
             "  harmonic_roughness_<NAME>.png   harmonic roughness for --interval, named after\n"
             "                                  the interval, e.g. ..._minor_second.png\n"
+            "  string_modes.gif                a plucked string's modes and their sum (animated)\n"
+            "  power_chord_strings.gif         a power chord on three strings, 2 : 3 : 4 (animated)\n"
+            "  takagi_curve.png                strings stacked in octaves: the Takagi fractal\n"
             "\n"
             "Each chart has more options of its own: run one generator by itself, from this\n"
             "folder, as a module, for example\n"
@@ -42,7 +45,7 @@ def parse_args(argv=None):
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("-d", "--outdir", default=str(OUT_DIR), metavar="DIR",
-                        help="folder for the PNGs, created if needed (default: plots/ in "
+                        help="folder for the charts, created if needed (default: plots/ in "
                              "this folder)")
     parser.add_argument("-i", "--interval", default=DEFAULT_INTERVAL, type=interval_key,
                         metavar="KEY",
@@ -73,6 +76,9 @@ def main(argv=None):
         ("generators.plot_circle", out),
         ("generators.plot_beating", out),
         ("generators.plot_harmonics", [args.interval, *out]),
+        ("generators.plot_string", out),
+        ("generators.plot_power_chord", out),
+        ("generators.plot_takagi", out),
         ("generators.plot_repeat", ["--tolerance", str(args.tolerance), *out]
          + ([] if args.flipped else ["--no-flipped"])),
     ]
