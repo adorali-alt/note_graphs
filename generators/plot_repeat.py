@@ -60,8 +60,8 @@ import argparse
 import math
 from fractions import Fraction
 
-from helpers.chart_style import (BASE_COLOR, GRID, INK, INK_2, SHADE, THIRD_COLOR,
-                                 UPPER_COLOR, note_color)
+from helpers.chart_style import (BASE_COLOR, FOURTH_COLOR, GRID, INK, INK_2, SHADE,
+                                 THIRD_COLOR, UPPER_COLOR, note_color)
 from helpers.cli import add_output_args, finish, pyplot
 from helpers.interval_data import (BASE_HZ, CHORDS, DEFAULT_TOLERANCE, HARMONICS,
                                    INTERVALS, simplest_first)
@@ -263,11 +263,15 @@ def main(argv=None):
         axb.text(COL_SLIP, i, f"{r.slip_deg:.1f}°", transform=axb.get_yaxis_transform(),
                  ha="center", va="center", fontsize=10, color=INK)
         if len(r.counts) > 2 and r.pair_hz:
-            axb.text(COL_BEAT, i - 0.13, " · ".join(f"{hz:.2g}" if hz < 10 else f"{hz:.0f}"
-                                                     for hz in r.pair_hz) + " Hz",
-                     transform=axb.get_yaxis_transform(), ha="center", va="center",
-                     fontsize=10, color=INK)
-            axb.text(COL_BEAT, i + 0.2, "one per pair of notes",
+            beats = [f"{hz:.2g}" if hz < 10 else f"{hz:.0f}" for hz in r.pair_hz]
+            # More than three pairs (four-note chords) wrap onto two lines to fit the column.
+            lines = [beats] if len(beats) <= 3 else [beats[:3], beats[3:]]
+            for k, line in enumerate(lines):
+                axb.text(COL_BEAT, i - 0.13 - 0.12 * (len(lines) - 1) + 0.24 * k,
+                         " · ".join(line) + (" Hz" if k == len(lines) - 1 else " ·"),
+                         transform=axb.get_yaxis_transform(), ha="center", va="center",
+                         fontsize=10 if len(lines) == 1 else 9, color=INK)
+            axb.text(COL_BEAT, i + 0.2 + 0.08 * (len(lines) - 1), "one per pair of notes",
                      transform=axb.get_yaxis_transform(), ha="center", va="center",
                      fontsize=8.5, color=INK_2)
         elif r.beat_cycles is None:
@@ -331,6 +335,8 @@ def main(argv=None):
         Line2D([], [], color=UPPER_COLOR, lw=2, alpha=0.7, label="upper note"),
         *([Line2D([], [], color=THIRD_COLOR, lw=2, alpha=0.7, label="third note (chords)")]
           if n_intervals < len(rows) else []),
+        *([Line2D([], [], color=FOURTH_COLOR, lw=2, alpha=0.7, label="fourth note (7th chords)")]
+          if any(len(r.counts) > 3 for r in rows) else []),
         Line2D([], [], color=INK, lw=2, label="all together (what you hear)"),
         Line2D([], [], color=INK, lw=1.2, ls="--", label="first exact repeat"),
         Patch(facecolor=SHADE, label="one repeating pattern"),

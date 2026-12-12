@@ -112,9 +112,17 @@ class Chord:
         return [INTERVALS_BY_KEY[k] for k in self.keys]
 
 
-# Power chord 2 : 3 : 4, major triad 4 : 5 : 6, minor triad 10 : 12 : 15.
+# Power chord 2 : 3 : 4, major triad 4 : 5 : 6, minor triad 10 : 12 : 15, sus2 8 : 9 : 12,
+# sus4 6 : 8 : 9, major seventh 8 : 10 : 12 : 15, minor seventh 10 : 12 : 15 : 18,
+# dominant seventh 20 : 25 : 30 : 36 (with the 5-limit minor seventh 9/5; 7/4 would make
+# it 4 : 5 : 6 : 7).
 CHORDS = [
     Chord("Power Chord", ("P1", "P5", "P8")),
     Chord("Major Triad", ("P1", "M3", "P5")),
     Chord("Minor Triad", ("P1", "m3", "P5")),
+    Chord("Sus2", ("P1", "M2", "P5")),
+    Chord("Sus4", ("P1", "P4", "P5")),
+    Chord("Major 7th", ("P1", "M3", "P5", "M7")),
+    Chord("Minor 7th", ("P1", "m3", "P5", "m7")),
+    Chord("Dominant 7th", ("P1", "M3", "P5", "m7")),
 ]
