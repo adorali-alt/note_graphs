@@ -30,6 +30,18 @@ CHARTS = [
     ("plot_takagi", ["-w", "0.25"], "takagi_curve.png"),
 ]
 
+# Interactive pages: generator, arguments, the file it should write, and text it should hold.
+WEB_CHARTS = [
+    ("plot_repeat_web", [], "waveform_repeat.html", "Dominant 7th"),
+    ("plot_circle_web", [], "interval_circle.html", "Minor Seventh"),
+    ("plot_takagi_web", ["-n", "4"], "takagi_curve.html", "Takagi"),
+    ("plot_harmonics_web", ["m3"], "harmonic_roughness_minor_third.html", "Minor Third"),
+    ("plot_harmonics_web", ["P5", "--level", "70"], "harmonic_roughness_fifth_70db.html",
+     "loudness-weighted"),
+    ("plot_beating_web", [], "beating.html", "locked pairs"),
+    ("plot_beating_web", ["--level"], "beating_70db.html", "loudness-weighted"),
+]
+
 
 def run(module, argv):
     """Run generators.<module>.main(argv), keeping its 'saved ...' line quiet."""
@@ -51,12 +63,14 @@ class Charts(unittest.TestCase):
                     if out.suffix == ".gif":
                         self.assertGreater(im.n_frames, 1)
 
-    def test_web_chart_writes_a_page(self):
-        with tempfile.TemporaryDirectory() as d:
-            run("plot_repeat_web", ["-d", d])
-            page = (Path(d) / "waveform_repeat.html").read_text(encoding="utf-8")
-        self.assertIn("plotly", page)
-        self.assertIn("Dominant 7th", page)
+    def test_web_charts_write_pages(self):
+        for module, argv, filename, expect in WEB_CHARTS:
+            with self.subTest(module=module, argv=argv), tempfile.TemporaryDirectory() as d:
+                run(module, [*argv, "-d", d])
+                page = (Path(d) / filename).read_text(encoding="utf-8")
+                self.assertIn("cdn.plot.ly", page)
+                self.assertIn("Plotly.newPlot", page)
+                self.assertIn(expect, page)
 
     def test_terminal_charts_print(self):
         import importlib
@@ -77,7 +91,8 @@ class Options(unittest.TestCase):
             ("plot_power_chord", ["--level", "100"]),
             ("plot_harmonics", ["--level", "30"]), ("plot_beating", ["--level", "95"]),
             ("plot_takagi", ["-w", "1"]), ("plot_harmonics", ["m9"]),
-            ("plot_repeat_web", ["-t", "0"]),
+            ("plot_repeat_web", ["-t", "0"]), ("plot_takagi_web", ["-n", "1"]),
+            ("plot_beating_web", ["--level", "95"]), ("plot_harmonics_web", ["m9"]),
         ]
         for module, argv in bad:
             with self.subTest(module=module, argv=argv), \

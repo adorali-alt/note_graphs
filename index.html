@@ -18,39 +18,41 @@
   li { margin: .4rem 0; }
   a { color: var(--link); }
   .desc { display: block; font-size: .92rem; }
+  .still { font-size: .85rem; color: var(--muted); }
 </style>
 </head>
 <body>
 <h1>note_graphs</h1>
 <p class="lede">Charts comparing just intonation with equal temperament, and why some intervals sound rough.
   Source: <a href="https://github.com/adorali-alt/note_graphs">github.com/adorali-alt/note_graphs</a>.</p>
+<p class="lede">Each chart opens as an interactive page: hover for numbers, click the legend to
+  hide or show lines. The still images are the original PNGs.</p>
 
 <h2>Tuning</h2>
 <ul>
-  <li><a href="plots/interval_circle.png">Interval circle</a>
+  <li><a href="plots/interval_circle.html">Interval circle</a> <span class="still">(<a href="plots/interval_circle.png">still image</a>)</span>
     <span class="desc">The octave as a circle: just intervals against equal temperament.</span></li>
-  <li><a href="plots/waveform_repeat.html">Waveform repeat</a> (interactive;
-    <a href="plots/waveform_repeat.png">still image</a>)
+  <li><a href="plots/waveform_repeat.html">Waveform repeat</a> <span class="still">(<a href="plots/waveform_repeat.png">still image</a>)</span>
     <span class="desc">How quickly two notes' waves line up again, for intervals and chords.</span></li>
 </ul>
 
 <h2>Roughness and beating</h2>
 <ul>
-  <li><a href="plots/beating.png">Beating</a>
+  <li><a href="plots/beating.html">Beating</a> <span class="still">(<a href="plots/beating.png">still image</a>)</span>
     <span class="desc">Why intervals sound rough: the ear's auditory filters.</span></li>
-  <li><a href="plots/beating_70db.png">Beating, 70 dB</a>
+  <li><a href="plots/beating_70db.html">Beating, 70 dB</a> <span class="still">(<a href="plots/beating_70db.png">still image</a>)</span>
     <span class="desc">The same, with each harmonic weighted by how loud it sounds.</span></li>
 </ul>
 
 <h2>Harmonic roughness by interval</h2>
 <ul>
-  <li><a href="plots/harmonic_roughness_minor_second.png">Minor second</a>
-    (<a href="plots/harmonic_roughness_minor_second_70db.png">70 dB weighted</a>)</li>
-  <li><a href="plots/harmonic_roughness_minor_third.png">Minor third</a></li>
-  <li><a href="plots/harmonic_roughness_fourth.png">Fourth</a></li>
-  <li><a href="plots/harmonic_roughness_augmented_fourth.png">Augmented fourth</a></li>
-  <li><a href="plots/harmonic_roughness_minor_seventh.png">Minor seventh</a></li>
-  <li><a href="plots/harmonic_roughness_major_seventh.png">Major seventh</a></li>
+  <li><a href="plots/harmonic_roughness_minor_second.html">Minor second</a> <span class="still">(<a href="plots/harmonic_roughness_minor_second.png">still image</a>)</span></li>
+  <li><a href="plots/harmonic_roughness_minor_second_70db.html">Minor second, 70 dB weighted</a> <span class="still">(<a href="plots/harmonic_roughness_minor_second_70db.png">still image</a>)</span></li>
+  <li><a href="plots/harmonic_roughness_minor_third.html">Minor third</a> <span class="still">(<a href="plots/harmonic_roughness_minor_third.png">still image</a>)</span></li>
+  <li><a href="plots/harmonic_roughness_fourth.html">Fourth</a> <span class="still">(<a href="plots/harmonic_roughness_fourth.png">still image</a>)</span></li>
+  <li><a href="plots/harmonic_roughness_augmented_fourth.html">Augmented fourth</a> <span class="still">(<a href="plots/harmonic_roughness_augmented_fourth.png">still image</a>)</span></li>
+  <li><a href="plots/harmonic_roughness_minor_seventh.html">Minor seventh</a> <span class="still">(<a href="plots/harmonic_roughness_minor_seventh.png">still image</a>)</span></li>
+  <li><a href="plots/harmonic_roughness_major_seventh.html">Major seventh</a> <span class="still">(<a href="plots/harmonic_roughness_major_seventh.png">still image</a>)</span></li>
 </ul>
 
 <h2>Strings (animated)</h2>
@@ -61,7 +63,7 @@
     <span class="desc">A power chord on three strings, 2 : 3 : 4, and the harmonics they share.</span></li>
   <li><a href="plots/major_chord_strings.gif">Major chord strings</a>
     <span class="desc">The same with the major third added, 2 : 3 : 4 : 5.</span></li>
-  <li><a href="plots/takagi_curve.png">Takagi curve</a>
+  <li><a href="plots/takagi_curve.html">Takagi curve</a> <span class="still">(<a href="plots/takagi_curve.png">still image</a>)</span>
     <span class="desc">Strings stacked an octave apart, each half as tall: the Takagi fractal.</span></li>
 </ul>
 </body>

@@ -8,44 +8,22 @@ the words go. Instead of small labels drawn inside the image:
   * the explanations are paragraphs on the page, and the equal-temperament columns are
     an HTML table below the chart.
 
-Writes one self-contained HTML page (Plotly itself loads from its CDN). Requires plotly.
+Run with --help for the options (the same as plot_repeat's). Requires plotly.
 """
-import argparse
 import html
 import math
-import webbrowser
 
+from generators import plot_repeat
 from generators.plot_repeat import FAINT_ABOVE, T, build_rows, envelope_color
 from helpers.chart_style import GRID, INK, INK_2, SHADE, note_color
-from helpers.cli import add_output_args, output_path
-from helpers.interval_data import BASE_HZ, DEFAULT_TOLERANCE
+from helpers.interval_data import BASE_HZ
 from helpers.notes import note_name, ordinal
 from helpers.waveforms import envelope, fundamental_heard, swell_roughness
+from helpers.web import faint, figure_html, rgb, table_html, web_args, write_page
 
 N = 600                         # samples across the window: plenty for 16 cycles
 ROW_PX = 74                     # height of one row, in pixels
 NOTE_NAMES = ["base note", "2nd note", "3rd note", "4th note"]
-
-
-def parse_args(argv=None):
-    parser = argparse.ArgumentParser(
-        description="Write the waveform repeat chart as an interactive HTML page.")
-    parser.add_argument("-t", "--tolerance", type=float, default=DEFAULT_TOLERANCE,
-                        metavar="CYCLES",
-                        help="near-miss tolerance in cycles, above 0 and at most 0.5 "
-                             "(default: %(default)s)")
-    parser.add_argument("--no-flipped", dest="flipped", action="store_false",
-                        help="leave out flipped near misses and exact flipped repeats")
-    add_output_args(parser, "waveform_repeat.html")
-    args = parser.parse_args(argv)
-    if not 0 < args.tolerance <= 0.5:
-        parser.error("--tolerance must be greater than 0 and at most 0.5 cycles")
-    return args
-
-
-def rgb(color):
-    """A matplotlib-style (r, g, b) tuple of 0-1 floats as a CSS colour."""
-    return "rgb({}, {}, {})".format(*(round(255 * c) for c in color))
 
 
 def hz_text(hz):
@@ -70,7 +48,7 @@ def beat_text(r):
     if r.beat_cycles is None:
         return "none"
     text = f"{r.beat_cycles:.0f} cycles ({hz_text(BASE_HZ / r.beat_cycles)})"
-    return f"<span class='faint'>{text}</span>" if r.beat_faint else text
+    return faint(text, r.beat_faint)
 
 
 def build_figure(rows, n_intervals, args):
@@ -195,48 +173,22 @@ def build_figure(rows, n_intervals, args):
 
 
 def build_table(rows, n_intervals):
-    head = ("<tr><th></th><th>ratio</th><th>common fundamental</th>"
-            "<th>pattern length (base cycles)</th><th>off from just</th><th>phase slip at repeat</th>"
-            f"<th>slow beat ({BASE_HZ:g} Hz note)</th></tr>")
-    body = []
-    for i, r in enumerate(rows):
+    cells = []
+    for r in rows:
         root = BASE_HZ / r.q
-        fund = f"{note_name(root)}, {root:.3g} Hz"
-        if not fundamental_heard(BASE_HZ, r.q):
-            fund = f"<span class='faint'>{fund}</span>"
-        cls = " class='section'" if i == n_intervals else ""
-        body.append(f"<tr{cls}><th>{html.escape(r.name)}</th><td>{r.text}</td><td>{fund}</td>"
-                    f"<td>{r.q}</td><td>{abs(r.cents_off):.0f}¢</td>"
-                    f"<td>{r.slip_deg:.1f}°</td><td>{beat_text(r)}</td></tr>")
-    return f"<table>{head}{''.join(body)}</table>"
+        cells.append([html.escape(r.name), r.text,
+                      faint(f"{note_name(root)}, {root:.3g} Hz",
+                            not fundamental_heard(BASE_HZ, r.q)),
+                      str(r.q), f"{abs(r.cents_off):.0f}¢", f"{r.slip_deg:.1f}°",
+                      beat_text(r)])
+    return table_html(["", "ratio", "common fundamental", "pattern length (base cycles)",
+                       "off from just", "phase slip at repeat",
+                       f"slow beat ({BASE_HZ:g} Hz note)"],
+                      cells, numeric=(3, 4, 5, 6), section_before=n_intervals)
 
 
-PAGE = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Waveform repeat</title>
-<style>
-  :root {{ color-scheme: light; }}
-  body {{ margin: 0 auto; max-width: 78rem; padding: 1.5rem 1rem 3rem; background: #fff;
-         color: {ink}; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }}
-  .prose {{ max-width: 46rem; }}
-  h1 {{ margin: 0 0 .5rem; }}
-  h2 {{ margin-top: 2.2rem; font-size: 1.15rem; }}
-  p, li {{ color: #333; }}
-  .faint {{ color: {ink2}; opacity: .6; }}
-  .chart {{ overflow-x: auto; }}
-  table {{ border-collapse: collapse; font-size: .92rem; margin-top: .5rem; }}
-  th, td {{ padding: .3rem .8rem; text-align: left; border-bottom: 1px solid #e6e6e6; }}
-  td:nth-child(n+4) {{ text-align: right; font-variant-numeric: tabular-nums; }}
-  tr.section > * {{ border-top: 2px solid {ink2}; }}
-  a {{ color: #0b62c4; }}
-</style>
-</head>
-<body>
-<p><a href="../index.html">← all charts</a></p>
-<div class="prose">
+def page_parts(args, chart, table):
+    intro = """<div class="prose">
 <h1>How quickly do two notes' waves line up again?</h1>
 <p>Each row plays two notes (or a chord) in just intonation, all starting in phase. A just
 interval p/q repeats exactly after q cycles of the base note, which is p cycles of the
@@ -244,20 +196,20 @@ upper note. The shaded block is one full repeating pattern; rows run from the si
 ratio to the most complex, then the chords.</p>
 <p><b>Hover</b> over any line, marker or bar for its numbers. <b>Click</b> a legend
 entry to hide or show it in every row; double-click to show only that one.</p>
-</div>
-<div class="chart">{chart}</div>
-<div class="prose">
+</div>"""
+    reading = f"""<div class="prose">
 <h2>Reading the chart</h2>
 <ul>
-<li><b>Near miss</b> (hollow circle): every wave back within {tol:g} cycle ({tol_deg:.0f}°)
-of its starting phase before the first exact repeat.
+<li><b>Near miss</b> (hollow circle): every wave back within {args.tolerance:g} cycle
+({args.tolerance * 360:.0f}°) of its starting phase before the first exact repeat.
 <b>Flipped near miss</b> (hollow diamond): every wave near half a cycle from its start, so
 the sum is the pattern upside down; <b>exact flipped repeats</b> (filled diamonds) happen
 halfway through each pattern when p and q are both odd. These assume all notes start in
 phase: landmarks to see, not to hear.</li>
 <li><b>Envelope</b>: the outline the summed wave swells and fades inside. It is shaded by
-how rough the closest pair of notes sounds as pure tones at {base:g} Hz: darker is rougher.
-Notes far enough apart get their own channel in the ear, so their envelope isn't heard.</li>
+how rough the closest pair of notes sounds as pure tones at {BASE_HZ:g} Hz: darker is
+rougher. Notes far enough apart get their own channel in the ear, so their envelope isn't
+heard.</li>
 <li><b>Common fundamental</b>: the note every tone in the row is a harmonic of; one pattern
 is one cycle of it. It is greyed out when it is below 30 Hz or the base note is above its
 6th harmonic, since it isn't then heard as a pitch. It isn't always the musical root: a
@@ -268,32 +220,18 @@ minor triad is heard as rooted on its lowest note.</li>
 error; <b>phase slip</b> is how far it has drifted by the time the just pattern would
 repeat. The harmonics that line up in just intonation (the base note's p-th, the upper
 note's q-th) drift by that slip every repeat, so they beat slowly: the <b>slow beat</b>.
-Greyed out when those harmonics are above the {faint} and too faint to matter. Chords list
-each pair of notes' beat, slowest first.</p>
-</div>
-{table}
-</body>
-</html>
-"""
+Greyed out when those harmonics are above the {ordinal(FAINT_ABOVE)} harmonic and too faint
+to matter. Chords list each pair of notes' beat, slowest first.</p>
+</div>"""
+    return [intro, chart, reading, table]
 
 
 def main(argv=None):
-    args = parse_args(argv)
+    args = web_args(plot_repeat.parse_args(argv))
     rows, n_intervals = build_rows(args)
     fig = build_figure(rows, n_intervals, args)
-    chart = fig.to_html(full_html=False, include_plotlyjs="cdn",
-                        config=dict(displaylogo=False, responsive=True))
-    page = PAGE.format(chart=chart, table=build_table(rows, n_intervals), ink=INK, ink2=INK_2,
-                       tol=args.tolerance, tol_deg=args.tolerance * 360, base=BASE_HZ,
-                       faint=f"{ordinal(FAINT_ABOVE)} harmonic")
-    out = output_path(args)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page, encoding="utf-8")
-    if args.show:
-        webbrowser.open(out.resolve().as_uri())
-    else:
-        print(f"saved {out}")
-    return out
+    return write_page(args, "Waveform repeat",
+                      page_parts(args, figure_html(fig), build_table(rows, n_intervals)))
 
 
 if __name__ == "__main__":

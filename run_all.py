@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate every chart (PNGs and the animated GIFs) with one command.
 
-Run with --help for the options and the list of files. Requires matplotlib.
+Run with --help for the options and the list of files. Requires matplotlib and plotly.
 """
 import argparse
 import importlib
@@ -13,6 +13,8 @@ from helpers.cli import OUT_DIR, interval_key
 from helpers.interval_data import DEFAULT_TOLERANCE, INTERVAL_KEYS
 
 DEFAULT_INTERVAL = "m2"
+WEB_TWINS = {"generators.plot_circle", "generators.plot_beating", "generators.plot_harmonics",
+             "generators.plot_takagi", "generators.plot_repeat"}
 
 
 def parse_args(argv=None):
@@ -22,7 +24,7 @@ def parse_args(argv=None):
             "charts written (in DIR):\n"
             "  interval_circle.png             octave circle, just vs equal temperament\n"
             "  waveform_repeat.png             how quickly two notes' waves line up again\n"
-            "  waveform_repeat.html            the same as an interactive page (Plotly)\n"
+
             "  beating.png                     why intervals sound rough: the ear's filters\n"
             "  beating_70db.png                the same, each harmonic weighted by loudness\n"
             "  harmonic_roughness_<NAME>.png   harmonic roughness for --interval, named after\n"
@@ -32,6 +34,8 @@ def parse_args(argv=None):
             "  power_chord_strings.gif         a power chord on three strings, 2 : 3 : 4 (animated)\n"
             "  major_chord_strings.gif         the same with the major third added, 2 : 3 : 4 : 5\n"
             "  takagi_curve.png                strings stacked in octaves: the Takagi fractal\n"
+            "  *.html                          each PNG chart also as an interactive page\n"
+            "                                  (Plotly; the GIFs stay GIFs)\n"
             "\n"
             "Each chart has more options of its own: run one generator by itself, from this\n"
             "folder, as a module, for example\n"
@@ -69,8 +73,8 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    if importlib.util.find_spec("matplotlib") is None:
-        sys.exit("matplotlib is not installed. Run `python3 install_deps.py` "
+    if not all(importlib.util.find_spec(m) for m in ("matplotlib", "plotly")):
+        sys.exit("matplotlib or plotly is not installed. Run `python3 install_deps.py` "
                  "(it is in this folder) and try again.")
 
     out = ["-d", args.outdir]
@@ -86,9 +90,10 @@ def main(argv=None):
         ("generators.plot_takagi", out),
         ("generators.plot_repeat", ["--tolerance", str(args.tolerance), *out]
          + ([] if args.flipped else ["--no-flipped"])),
-        ("generators.plot_repeat_web", ["--tolerance", str(args.tolerance), *out]
-         + ([] if args.flipped else ["--no-flipped"])),
     ]
+    # Each still chart also as an interactive page, with the same options.
+    jobs += [(f"{module}_web", argv_for_chart) for module, argv_for_chart in jobs
+             if module in WEB_TWINS]
     failed = []
     for module, argv_for_chart in jobs:
         try:
