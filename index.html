@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>note_graphs</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fff; --link: #0b62c4; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #f2f2f2; --muted: #a1a1a6; --bg: #161618; --link: #6cb2ff; }
+  }
+  body { margin: 0 auto; max-width: 44rem; padding: 2rem 1rem; background: var(--bg); color: var(--fg);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { margin-bottom: .25rem; }
+  h2 { margin-top: 2rem; font-size: 1.1rem; }
+  p.lede, .desc { color: var(--muted); }
+  ul { padding-left: 1.2rem; }
+  li { margin: .4rem 0; }
+  a { color: var(--link); }
+  .desc { display: block; font-size: .92rem; }
+</style>
+</head>
+<body>
+<h1>note_graphs</h1>
+<p class="lede">Charts comparing just intonation with equal temperament, and why some intervals sound rough.
+  Source: <a href="https://github.com/adorali-alt/note_graphs">github.com/adorali-alt/note_graphs</a>.</p>
+
+<h2>Tuning</h2>
+<ul>
+  <li><a href="plots/interval_circle.png">Interval circle</a>
+    <span class="desc">The octave as a circle: just intervals against equal temperament.</span></li>
+  <li><a href="plots/waveform_repeat.png">Waveform repeat</a>
+    <span class="desc">How quickly two notes' waves line up again, for intervals and chords.</span></li>
+</ul>
+
+<h2>Roughness and beating</h2>
+<ul>
+  <li><a href="plots/beating.png">Beating</a>
+    <span class="desc">Why intervals sound rough: the ear's auditory filters.</span></li>
+  <li><a href="plots/beating_70db.png">Beating, 70 dB</a>
+    <span class="desc">The same, with each harmonic weighted by how loud it sounds.</span></li>
+</ul>
+
+<h2>Harmonic roughness by interval</h2>
+<ul>
+  <li><a href="plots/harmonic_roughness_minor_second.png">Minor second</a>
+    (<a href="plots/harmonic_roughness_minor_second_70db.png">70 dB weighted</a>)</li>
+  <li><a href="plots/harmonic_roughness_minor_third.png">Minor third</a></li>
+  <li><a href="plots/harmonic_roughness_fourth.png">Fourth</a></li>
+  <li><a href="plots/harmonic_roughness_augmented_fourth.png">Augmented fourth</a></li>
+  <li><a href="plots/harmonic_roughness_minor_seventh.png">Minor seventh</a></li>
+  <li><a href="plots/harmonic_roughness_major_seventh.png">Major seventh</a></li>
+</ul>
+
+<h2>Strings (animated)</h2>
+<ul>
+  <li><a href="plots/string_modes.gif">String modes</a>
+    <span class="desc">A plucked string's modes (harmonics) and their sum.</span></li>
+  <li><a href="plots/power_chord_strings.gif">Power chord strings</a>
+    <span class="desc">A power chord on three strings, 2 : 3 : 4, and the harmonics they share.</span></li>
+  <li><a href="plots/major_chord_strings.gif">Major chord strings</a>
+    <span class="desc">The same with the major third added, 2 : 3 : 4 : 5.</span></li>
+  <li><a href="plots/takagi_curve.png">Takagi curve</a>
+    <span class="desc">Strings stacked an octave apart, each half as tall: the Takagi fractal.</span></li>
+</ul>
+</body>
+</html>
