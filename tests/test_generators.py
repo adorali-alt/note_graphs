@@ -51,6 +51,13 @@ class Charts(unittest.TestCase):
                     if out.suffix == ".gif":
                         self.assertGreater(im.n_frames, 1)
 
+    def test_web_chart_writes_a_page(self):
+        with tempfile.TemporaryDirectory() as d:
+            run("plot_repeat_web", ["-d", d])
+            page = (Path(d) / "waveform_repeat.html").read_text(encoding="utf-8")
+        self.assertIn("plotly", page)
+        self.assertIn("Dominant 7th", page)
+
     def test_terminal_charts_print(self):
         import importlib
         for module in ("plot_intervals", "plot_numberline"):
@@ -70,6 +77,7 @@ class Options(unittest.TestCase):
             ("plot_power_chord", ["--level", "100"]),
             ("plot_harmonics", ["--level", "30"]), ("plot_beating", ["--level", "95"]),
             ("plot_takagi", ["-w", "1"]), ("plot_harmonics", ["m9"]),
+            ("plot_repeat_web", ["-t", "0"]),
         ]
         for module, argv in bad:
             with self.subTest(module=module, argv=argv), \

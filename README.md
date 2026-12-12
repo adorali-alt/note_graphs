@@ -9,6 +9,8 @@ rough.
 generators/   one script per chart (run as modules, see below)
   plot_circle.py       octave circle: just vs equal temperament
   plot_repeat.py       how quickly two notes' waves line up again (intervals and chords)
+  plot_repeat_web.py   the same chart as an interactive web page (Plotly): hover for
+                       numbers, click the legend to hide or show lines
   plot_beating.py      why intervals sound rough: the ear's auditory filters
                        (--level DB weights harmonics by loudness, here and in
                        plot_harmonics.py and plot_power_chord.py)
@@ -28,7 +30,7 @@ helpers/      shared code the generators import
   strings.py           an ideal plucked string: mode shapes and pluck amplitudes
   chart_style.py       colours and axis styling shared by every chart
   cli.py               -o/-d/--show options, interval keys, saving or showing a figure
-plots/        generated PNGs (and the animated GIFs)
+plots/        generated PNGs, the animated GIFs and the interactive HTML page
 tests/        unit tests, doctests and chart smoke tests (see below)
 run_all.py    regenerate every chart
 install_deps.py, requirements.txt   install matplotlib if it's missing
@@ -39,7 +41,7 @@ install_deps.py, requirements.txt   install matplotlib if it's missing
 From the repository root:
 
 ```
-python3 install_deps.py                  # once, if matplotlib isn't installed
+python3 install_deps.py                  # once, if matplotlib or plotly isn't installed
 python3 run_all.py                       # every chart, saved in plots/
 python3 -m generators.plot_beating       # one chart
 python3 -m generators.plot_harmonics -i P5 --show

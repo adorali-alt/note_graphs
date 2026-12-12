@@ -22,6 +22,7 @@ def parse_args(argv=None):
             "charts written (in DIR):\n"
             "  interval_circle.png             octave circle, just vs equal temperament\n"
             "  waveform_repeat.png             how quickly two notes' waves line up again\n"
+            "  waveform_repeat.html            the same as an interactive page (Plotly)\n"
             "  beating.png                     why intervals sound rough: the ear's filters\n"
             "  beating_70db.png                the same, each harmonic weighted by loudness\n"
             "  harmonic_roughness_<NAME>.png   harmonic roughness for --interval, named after\n"
@@ -84,6 +85,8 @@ def main(argv=None):
         ("generators.plot_power_chord", ["--third", *out]),
         ("generators.plot_takagi", out),
         ("generators.plot_repeat", ["--tolerance", str(args.tolerance), *out]
+         + ([] if args.flipped else ["--no-flipped"])),
+        ("generators.plot_repeat_web", ["--tolerance", str(args.tolerance), *out]
          + ([] if args.flipped else ["--no-flipped"])),
     ]
     failed = []
