@@ -41,9 +41,8 @@ GIF is longer to match.
 Their patterns repeat only after 30 or 45 cycles of the root, too long to loop. For any
 chord whose pattern is over MAX_LOOP_STEP root cycles, the GIF shows two cycles of the
 root (one cycle of the note an octave below it) and the strings jump at the loop because
-they aren't back in step; the ladder measures against that lower note's harmonics, and
-shades the pairs of harmonics close enough to beat or sound rough (from the hearing
-model) instead of the ones that coincide.
+they aren't back in step; the ladder measures against that lower note's harmonics and
+shades only the frequencies strings share exactly.
 
 The animation draws:
   * top: the strings, nut on the left, bridge on the right, each the sum of its modes
@@ -95,7 +94,6 @@ DEFAULT_MODES = 8
 DEFAULT_PICK = 0.15          # pick distance from the bridge, as a fraction of the open string
 PICKUP = 0.08                # pickup distance from the bridge, same units
 SILENT = 1e-9
-ROUGH_PAIR, BEAT_PAIR = "#e34948", "#9a9a9a"   # lines joining close harmonics
 LOCKED_HZ = 1e-6
 POINTS = 400
 TRACE_POINTS = 800
@@ -423,29 +421,18 @@ def main(argv=None):
     axl.text(0.25, rows_y["low"], f"{low}'s harmonic series\n"
              + ("(for reference)" if window else f"({low} itself: no string)"),
              ha="right", va="center", fontsize=9.5, color=INK_2, linespacing=1.2)
-    close_pairs = {"slow beats": 0, "rough": 0}
     if window:
-        # Nothing coincides: instead join each pair of harmonics from different strings
-        # close enough to share an ear channel (the hearing model's slow-beat and rough
-        # zones), coloured by zone. Too many to label one by one.
-        everything = sorted((j * st["number"], s, j * st["hz"])
-                            for s, st in enumerate(strings)
-                            for j in range(1, int((ladder_max + 0.3) / st["number"]) + 1))
+        # The ladder's columns are the lower note's harmonics, which these strings mostly
+        # miss: shade only the frequencies two strings share exactly (octaves).
         shared = {}
-        for i, (k1, s1, f1) in enumerate(everything):
-            for k2, s2, f2 in everything[i + 1:]:
-                zone = zone_of(f1, f2)
-                if not zone.fluctuates:
-                    break
-                if s1 == s2:
-                    continue
-                if abs(f2 - f1) <= LOCKED_HZ:        # exactly together (an octave): shaded
-                    shared.setdefault(round(k1, 6), {(s1, f1)}).add((s2, f2))
-                    continue
-                close_pairs[zone.name] += 1
-                axl.plot([k1, k2], [rows_y[s1], rows_y[s2]], zorder=2, lw=2.2, alpha=0.75,
-                         color=ROUGH_PAIR if zone.name == "rough" else BEAT_PAIR,
-                         solid_capstyle="round")
+        for s1, st1 in enumerate(strings):
+            for s2, st2 in enumerate(strings[s1 + 1:], start=s1 + 1):
+                for j1 in range(1, int((ladder_max + 0.3) / st1["number"]) + 1):
+                    for j2 in range(1, int((ladder_max + 0.3) / st2["number"]) + 1):
+                        if abs(j1 * st1["hz"] - j2 * st2["hz"]) <= LOCKED_HZ:
+                            k = round(j1 * st1["number"], 6)
+                            shared.setdefault(k, {(s1, j1 * st1["hz"])}).add(
+                                (s2, j2 * st2["hz"]))
         columns = {k: [(s, 0, f) for s, f in members] for k, members in shared.items()}
     for k, members in sorted(columns.items()):
         if len(members) < 2:
@@ -490,9 +477,7 @@ def main(argv=None):
                    f"({root / pattern_step:.2f} Hz), {pattern_step} times below the root, so "
                    f"few coincide. The ladder measures against {low}'s.\nDots: each string's "
                    "harmonics, bigger = stronger. Shaded: frequencies strings share exactly.\n"
-                   "Lines: harmonics of different strings close enough to share an ear "
-                   f"channel without coinciding, {close_pairs['rough']} rough (red) and "
-                   f"{close_pairs['slow beats']} beating slowly (grey).\n" if window else
+                   if window else
                    f"Every frequency in the chord is a harmonic of {low} ({unplayed_hz:.1f} Hz), "
                    "which no string plays.\nDots: each string's harmonics, bigger = "
                    "stronger. Shaded: frequencies strings share; how far apart, and how "
