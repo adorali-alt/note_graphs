@@ -22,6 +22,15 @@ major chord (the open E major shape's low four strings). The third's harmonics l
 string's 5th and its 3rd meets the fifth string's 5th, so it's tied in more loosely
 than the fifth and octave are.
 
+--minor adds the minor third instead, on the open G string for E (G3; the open E minor
+shape's low four strings): E2 : B2 : E3 : G3 = 10 : 15 : 20 : 24. Now the unplayed note
+everything is a harmonic of is ten times lower than the root, not two: C-1, 8.2 Hz, far
+below hearing (a minor chord's common fundamental is a major third below its root, as
+the waveform repeat chart notes). So the strings' series meet far less often: the third's
+harmonics meet the root string's only at the 120th harmonic of C-1 (its 5th, the root's
+12th), and the whole pattern repeats only every 10 cycles of the root, not every 2. The
+GIF is longer to match.
+
 The animation draws:
   * top: the strings, nut on the left, bridge on the right, each the sum of its modes
     after the same pick stroke near the bridge. The fretted strings vibrate on a
@@ -56,6 +65,7 @@ Run with --help for the options. Requires matplotlib.
 """
 import argparse
 import math
+from fractions import Fraction
 
 import numpy as np
 
@@ -79,25 +89,32 @@ TRACE_POINTS = 800
 # the root (None for the root; "P8" is an exact octave in either tuning).
 POWER_CHORD = [("low E string", 0, None), ("A string", 2, "P5"), ("D string", 2, "P8")]
 ADDED_THIRD = ("G string", 1, "M3")          # a major third, an octave up: 5/2 of the root
+ADDED_MINOR_THIRD = ("G string", 0, "m3")    # a minor third, an octave up: 12/5 of the root
+THIRDS = ("M3", "m3")                        # played an octave up, on the G string
+DEFAULT_FRAMES = 144
+MINOR_FRAMES = 360           # the minor chord's loop is 5 times longer: more frames
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description=("Animate a power chord on three guitar strings (2 : 3 : 4), or with "
-                     "--third a major chord on four (2 : 3 : 4 : 5), and show which "
-                     "harmonics the strings share."),
+                     "--third a major chord on four (2 : 3 : 4 : 5), or with --minor a "
+                     "minor chord on four (10 : 15 : 20 : 24), and show which harmonics "
+                     "the strings share."),
         epilog=(
             "examples:\n"
             "  python3 -m generators.plot_power_chord              # E5, open low E string\n"
             "  python3 -m generators.plot_power_chord --third      # E major: add G♯ on the G string\n"
+            "  python3 -m generators.plot_power_chord --minor      # E minor: add G, the open G string\n"
             "  python3 -m generators.plot_power_chord --fret 5     # A5, root at the 5th fret\n"
             "  python3 -m generators.plot_power_chord --equal      # equal temperament, as on a guitar\n"
             "  python3 -m generators.plot_power_chord --third --equal\n"
             "  python3 -m generators.plot_power_chord --show\n"
             "\n"
-            "The GIF loops after one cycle of the unplayed note an octave below the root.\n"
-            "Without -o, --third saves major_chord_strings.gif instead of\n"
-            "power_chord_strings.gif."
+            "The GIF loops after one cycle of the unplayed note: an octave below the\n"
+            "root, or with --minor ten times lower.\n"
+            "Without -o, --third saves major_chord_strings.gif and --minor\n"
+            "minor_chord_strings.gif instead of power_chord_strings.gif."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -108,6 +125,9 @@ def parse_args(argv=None):
     parser.add_argument("--third", action="store_true",
                         help="add the major third (harmonic 5) on the G string, one fret "
                              "above the root's: a major chord, 2 : 3 : 4 : 5")
+    parser.add_argument("--minor", action="store_true",
+                        help="add the minor third (an octave up) on the G string, at the "
+                             "root's fret: a minor chord, 10 : 15 : 20 : 24")
     parser.add_argument("--equal", action="store_true",
                         help="tune in equal temperament, as a guitar is, instead of pure "
                              "ratios")
@@ -120,15 +140,21 @@ def parse_args(argv=None):
                         help="where the strings are picked, as a distance from the bridge in "
                              "fractions of the open string's length, 0.05 to 0.4 "
                              "(default: %(default)s)")
-    parser.add_argument("--frames", type=int, default=144, metavar="N",
-                        help="frames per cycle of the unplayed note, 48 to 400 "
-                             "(default: %(default)s)")
+    parser.add_argument("--frames", type=int, metavar="N",
+                        help="frames per cycle of the unplayed note, 48 to 800 "
+                             f"(default: {DEFAULT_FRAMES}, or {MINOR_FRAMES} with --minor)")
     parser.add_argument("--fps", type=int, default=24,
                         help="frames per second in the GIF (default: %(default)s)")
     add_output_args(parser, "power_chord_strings.gif")
     args = parser.parse_args(argv)
+    if args.third and args.minor:
+        parser.error("--third and --minor each add a third: choose one")
     if args.third:
         args.filename = "major_chord_strings.gif"
+    if args.minor:
+        args.filename = "minor_chord_strings.gif"
+    if args.frames is None:
+        args.frames = MINOR_FRAMES if args.minor else DEFAULT_FRAMES
     if not 0 <= args.fret <= 12:
         parser.error("--fret must be between 0 and 12")
     if not 40 <= args.level <= 90:
@@ -137,8 +163,8 @@ def parse_args(argv=None):
         parser.error("--modes must be between 1 and 16")
     if not 0.05 <= args.pick <= 0.4:
         parser.error("--pick must be between 0.05 and 0.4")
-    if not 48 <= args.frames <= 400:
-        parser.error("--frames must be between 48 and 400")
+    if not 48 <= args.frames <= 800:
+        parser.error("--frames must be between 48 and 800")
     if not 1 <= args.fps <= 60:
         parser.error("--fps must be between 1 and 60")
     if not args.show and output_path(args).suffix.lower() != ".gif":
@@ -147,13 +173,25 @@ def parse_args(argv=None):
 
 
 def interval_ratio(key, equal):
-    """The frequency ratio of an interval above the root, an octave up for the third
-    (so the third is 5/2, harmonic 5 over the root's 2)."""
+    """The frequency ratio of an interval above the root, an octave up for a third
+    (so the major third is 5/2, harmonic 5 over the root's 2)."""
     if key is None:
         return 1.0
     iv = INTERVALS_BY_KEY[key]
     ratio = iv.equal if equal else float(iv.just)
-    return ratio * 2 if key == "M3" else ratio
+    return ratio * 2 if key in THIRDS else ratio
+
+
+def harmonic_step(layout):
+    """How many times lower than the root the unplayed note is: the smallest whole
+    number that makes every string's just ratio to the root a whole multiple of it.
+
+    >>> harmonic_step(POWER_CHORD), harmonic_step(POWER_CHORD + [ADDED_MINOR_THIRD])
+    (2, 10)
+    """
+    fractions = [Fraction(1)] + [INTERVALS_BY_KEY[key].just * (2 if key in THIRDS else 1)
+                                 for _, _, key in layout if key]
+    return math.lcm(*(f.denominator for f in fractions))
 
 
 def build_strings(args):
@@ -164,9 +202,14 @@ def build_strings(args):
     >>> root, strings = build_strings(parse_args(["--third"]))
     >>> [round(st["number"], 6) for st in strings], [st["fret"] for st in strings]
     ([2.0, 3.0, 4.0, 5.0], [0, 2, 2, 1])
+    >>> root, strings = build_strings(parse_args(["--minor"]))
+    >>> [round(st["number"], 6) for st in strings], [st["fret"] for st in strings]
+    ([10.0, 15.0, 20.0, 24.0], [0, 2, 2, 0])
     """
     root = LOW_E_HZ * 2 ** (args.fret / 12)
-    layout = POWER_CHORD + ([ADDED_THIRD] if args.third else [])
+    layout = (POWER_CHORD + ([ADDED_THIRD] if args.third else [])
+              + ([ADDED_MINOR_THIRD] if getattr(args, "minor", False) else []))
+    step = harmonic_step(layout)
     strings = []
     for s, (name, frets_up, key) in enumerate(layout):
         fret = args.fret + frets_up
@@ -175,7 +218,7 @@ def build_strings(args):
         pick_at = 1 - args.pick / length          # fraction along this string, from the fret end
         strings.append({
             "name": name, "fret": fret, "hz": root * ratio, "length": length,
-            "number": 2 * ratio,
+            "number": step * ratio,
             "pick_at": pick_at, "pickup_at": 1 - PICKUP / length,
             "amps": pluck_amplitudes(pick_at, args.modes), "color": note_color(s),
         })
@@ -230,17 +273,26 @@ def main(argv=None):
     def name(hz):
         return note_name(hz, sharps)
 
-    unplayed_hz = root / 2
+    whole_numbers = [round(st["number"]) for st in strings]
+    step = whole_numbers[0]                       # the root is this harmonic of the unplayed note
+    unplayed_hz = root / step
     low = name(unplayed_hz)
     pitch = name(root).rstrip("-0123456789")
-    chord = f"{pitch} major" if args.third else f"{pitch}5"
+    chord = (f"{pitch} major" if args.third else f"{pitch} minor" if args.minor
+             else f"{pitch}5")
     tuning = "equal temperament" if args.equal else "pure ratios"
-    ladder_max = 15 if args.third else 12
-    whole_numbers = [round(st["number"]) for st in strings]
+    ladder_max = 15 if args.third else 60 if args.minor else 12
+    # A long ladder labels only the columns some string plays on.
+    sparse = ladder_max > 16
+    below = ("an octave below the lowest string" if step == 2 else
+             f"{step} times lower than the lowest string, far below hearing")
     counts = ", ".join(map(str, whole_numbers[:-1])) + f" and {whole_numbers[-1]}"
     words = {3: "three", 4: "four"}[n_str]
+    dotted = max(whole_numbers) <= 8          # cycle lines on the traces, when few enough
 
     STR_H, LADDER_H, LANE_H, SUM_H, HEAD_H, FOOT_H = 0.85, 2.3 + 0.3 * n_str, 0.55, 0.85, 1.35, 2.0
+    if step != 2:
+        HEAD_H += 0.25                  # the subtitle needs a third line
     blocks = [n_str * STR_H + 0.4, LADDER_H, n_str * LANE_H + SUM_H + 0.3]
     fig_h = sum(blocks) + HEAD_H + FOOT_H + 1.2
     fig = plt.figure(figsize=(12, fig_h), facecolor="white")
@@ -314,36 +366,39 @@ def main(argv=None):
             columns.setdefault(round(k), []).append((s, j, j * st["hz"]))
             amp = abs(st["amps"][j - 1]) if j <= args.modes else 0
             mute = amp < SILENT * top
-            size = 18 + 230 * (amp / top) ** 0.7
+            size = (18 + 230 * (amp / top) ** 0.7) * (0.6 if sparse else 1)
             axl.scatter([k], [rows_y[s]], s=size, zorder=3,
                         facecolor="white" if mute else st["color"],
                         edgecolor=st["color"], lw=1.2)
             axl.text(k, rows_y[s] - 0.42, ordinal(j), ha="center", va="center",
-                     fontsize=7, color=INK_2)
+                     fontsize=6 if sparse else 7, color=INK_2)
             j += 1
         axl.axhline(rows_y[s], color=st["color"], lw=0.6, alpha=0.35, zorder=1)
         axl.text(0.25, rows_y[s], f"{st['name']} ({name(st['hz'])})",
                  ha="right", va="center", fontsize=9.5, color=st["color"])
     for k in range(1, ladder_max + 1):
-        axl.scatter([k], [rows_y["low"]], s=22, facecolor="white" if k == 1 else GRID,
-                    edgecolor=INK_2, lw=0.8, zorder=3)
+        axl.scatter([k], [rows_y["low"]], s=8 if sparse else 22,
+                    facecolor="white" if k == 1 else GRID, edgecolor=INK_2,
+                    lw=0.5 if sparse else 0.8, zorder=3)
     axl.axhline(rows_y["low"], color=GRID, lw=0.6, zorder=1)
     axl.text(0.25, rows_y["low"], f"{low}'s harmonic series\n({low} itself: no string)",
              ha="right", va="center", fontsize=9.5, color=INK_2, linespacing=1.2)
     for k, members in sorted(columns.items()):
         if len(members) < 2:
             continue
-        axl.axvspan(k - 0.38, k + 0.38, color=SHADE, alpha=0.6, lw=0, zorder=0)
+        width = 0.8 if sparse else 0.38
+        axl.axvspan(k - width, k + width, color=SHADE, alpha=0.6, lw=0, zorder=0)
         label = f"all {n_str}" if len(members) == n_str else f"{len(members)} share"
         spread = max(m[2] for m in members) - min(m[2] for m in members)
         if spread > LOCKED_HZ:
             label += "\n" + describe_gap(spread, min(m[2] for m in members))
         axl.text(k, label_y, label, ha="center", va="center", fontsize=7.5, color=INK,
                  linespacing=1.15)
-    axl.set_xticks(range(1, ladder_max + 1),
-                   [f"{k}\n{name(k * unplayed_hz)}\n{k * unplayed_hz:.0f} Hz" for k in
-                    range(1, ladder_max + 1)])
-    axl.tick_params(labelsize=8)
+    ticks = ([1] + sorted(k for k in columns if k <= ladder_max) if sparse
+             else range(1, ladder_max + 1))
+    axl.set_xticks(ticks, [f"{k}\n{name(k * unplayed_hz)}"
+                           + ("" if sparse else f"\n{k * unplayed_hz:.0f} Hz") for k in ticks])
+    axl.tick_params(labelsize=7 if sparse else 8)
 
     other = build_strings(argparse.Namespace(**{**vars(args), "equal": not args.equal}))[1]
     pure_strings, equal_strings = (other, strings) if args.equal else (strings, other)
@@ -358,7 +413,13 @@ def main(argv=None):
                 f"{e['standard'] / n:.2f};  loudness-weighted at {args.level:g} dB: "
                 f"{p['loudness']:.2f} / {e['loudness']:.2f}")
     rough = rough_line(n_str, chord)
-    if args.third:
+    if args.minor:
+        meet = math.lcm(whole_numbers[0], whole_numbers[-1])
+        rough = (f"The {strings[-1]['name']} meets the others only at harmonic {meet} "
+                 f"({name(meet * unplayed_hz)}: its {ordinal(meet // whole_numbers[-1])}, "
+                 f"the {strings[0]['name']}'s {ordinal(meet // whole_numbers[0])}), off "
+                 "this ladder.\n" + rough)
+    if args.third or args.minor:
         rough = rough_line(3, f"{pitch}5") + "\n" + rough
     axl.set_title(f"Every frequency in the chord is a harmonic of {low} ({unplayed_hz:.1f} Hz), "
                   "which no string plays.\nDots: each string's harmonics, bigger = "
@@ -388,7 +449,7 @@ def main(argv=None):
         ax.plot(T, y, color=colour, lw=1, alpha=0.2)
         bold, = ax.plot([], [], color=colour, lw=2.2 if is_sum else 1.8)
         number = 1 if is_sum else strings[lane]["number"]
-        for c in range(1, round(number) + 1):
+        for c in range(1, round(number) + 1 if dotted or is_sum else 0):
             ax.axvline(c / number, color=colour, lw=0.8, ls=":", alpha=0.7)
         cursors.append(ax.axvline(0, color=INK_2, lw=0.8))
         revealed.append(bold)
@@ -400,7 +461,8 @@ def main(argv=None):
                 fontsize=10 if is_sum else 9, color=colour, linespacing=1.2)
         if lane == 0:
             ax.set_title(f"At a pickup near the bridge, over one cycle of {low}: the strings "
-                         f"do {counts} cycles (dotted lines),\nand all are back in step at "
+                         f"do {counts} cycles{' (dotted lines)' if dotted else ''},\n"
+                         "and all are back in step at "
                          "the end" + (" (nearly, in equal temperament)" if args.equal else ""),
                          fontsize=10, color=INK, loc="left", pad=8, linespacing=1.35)
         if is_sum:
@@ -411,20 +473,26 @@ def main(argv=None):
                               fontsize=8, color=INK_2)
 
     ratio_text = " : ".join(f"{st['number']:.4g}" for st in strings)
-    kind = "" if args.third else "Power chord "
+    kind = "" if args.third or args.minor else "Power chord "
     fig.suptitle(f"{kind}{chord} on {words} strings: {ratio_text} ({tuning})",
                  fontsize=15, color=INK, y=1 - 0.3 / fig_h)
     whole = " : ".join(map(str, whole_numbers))
     fig.text(0.5, 1 - 0.7 / fig_h,
-             f"{whole} are harmonic numbers of {low}, an octave below the lowest string. "
-             "Each string plays one of them, and its own overtones land on more of them,\n"
-             "so the strings share frequencies, though no string's whole sound equals one "
-             "mode of another. The dials turn once per cycle of each string.",
+             (f"{whole} are harmonic numbers of {low}, {below}. "
+              "Each string plays one of them, and its own overtones land on more of them,\n"
+              "so the strings share frequencies, though no string's whole sound equals one "
+              "mode of another. The dials turn once per cycle of each string."
+              if step == 2 else
+              f"{whole} are harmonic numbers of {low} ({unplayed_hz:.1f} Hz), {below}.\n"
+              "Each string plays one of them and its own overtones land on more of them, so "
+              "the strings share frequencies,\nthough far fewer than in a major chord. "
+              "The dials turn once per cycle of each string."),
              ha="center", va="top", fontsize=10, color=INK_2, linespacing=1.4)
     drift = ""
     if args.equal:
         drift = ("\nEqual temperament puts the fifth 2 cents flat"
-                 + (" and the third 14 cents sharp" if args.third else "")
+                 + (" and the third 14 cents sharp" if args.third else
+                    " and the third 16 cents flat" if args.minor else "")
                  + ", so the strings drift slowly out of step.")
     fig.text(0.22, 0.12 / fig_h,
              "Ideal, undamped strings, all plucked to the same height at the same spot; "

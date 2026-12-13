@@ -33,6 +33,7 @@ def parse_args(argv=None):
             "  string_modes.gif                a plucked string's modes and their sum (animated)\n"
             "  power_chord_strings.gif         a power chord on three strings, 2 : 3 : 4 (animated)\n"
             "  major_chord_strings.gif         the same with the major third added, 2 : 3 : 4 : 5\n"
+            "  minor_chord_strings.gif         the same with the minor third, 10 : 15 : 20 : 24\n"
             "  takagi_curve.png                strings stacked in octaves: the Takagi fractal\n"
             "  *.html                          each PNG chart also as an interactive page\n"
             "                                  (Plotly; the GIFs stay GIFs)\n"
@@ -87,6 +88,7 @@ def main(argv=None):
         ("generators.plot_string", out),
         ("generators.plot_power_chord", out),
         ("generators.plot_power_chord", ["--third", *out]),
+        ("generators.plot_power_chord", ["--minor", *out]),
         ("generators.plot_takagi", out),
         ("generators.plot_repeat", ["--tolerance", str(args.tolerance), *out]
          + ([] if args.flipped else ["--no-flipped"])),

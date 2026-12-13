@@ -24,6 +24,7 @@ CHARTS = [
     ("plot_string", ["-p", "0.5", "-n", "12", "--frames", "24"], "string_modes.gif"),
     ("plot_power_chord", ["--frames", "48"], "power_chord_strings.gif"),
     ("plot_power_chord", ["--third", "--equal", "--frames", "48"], "major_chord_strings.gif"),
+    ("plot_power_chord", ["--minor", "--frames", "48"], "minor_chord_strings.gif"),
     ("plot_power_chord", ["--third", "--fret", "1", "--frames", "48"], "major_chord_strings.gif"),
     ("plot_power_chord", ["--level", "85", "--frames", "48"], "power_chord_strings.gif"),
     ("plot_takagi", [], "takagi_curve.png"),
@@ -88,7 +89,7 @@ class Options(unittest.TestCase):
         bad = [
             ("plot_string", ["-n", "0"]), ("plot_string", ["-p", "1"]),
             ("plot_power_chord", ["--fret", "13"]), ("plot_power_chord", ["-o", "x.png"]),
-            ("plot_power_chord", ["--level", "100"]),
+            ("plot_power_chord", ["--level", "100"]), ("plot_power_chord", ["--third", "--minor"]),
             ("plot_harmonics", ["--level", "30"]), ("plot_beating", ["--level", "95"]),
             ("plot_takagi", ["-w", "1"]), ("plot_harmonics", ["m9"]),
             ("plot_repeat_web", ["-t", "0"]), ("plot_takagi_web", ["-n", "1"]),
