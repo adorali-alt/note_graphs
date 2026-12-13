@@ -34,6 +34,9 @@ def parse_args(argv=None):
             "  power_chord_strings.gif         a power chord on three strings, 2 : 3 : 4 (animated)\n"
             "  major_chord_strings.gif         the same with the major third added, 2 : 3 : 4 : 5\n"
             "  minor_chord_strings.gif         the same with the minor third, 10 : 15 : 20 : 24\n"
+            "  minor_add_flat9_chord_strings.gif, diminished_chord_strings.gif,\n"
+            "  diminished_7th_chord_strings.gif   more chords, whose patterns are too long\n"
+            "                                  to loop: two cycles of the root each\n"
             "  takagi_curve.png                strings stacked in octaves: the Takagi fractal\n"
             "  *.html                          each PNG chart also as an interactive page\n"
             "                                  (Plotly; the GIFs stay GIFs)\n"
@@ -89,6 +92,8 @@ def main(argv=None):
         ("generators.plot_power_chord", out),
         ("generators.plot_power_chord", ["--third", *out]),
         ("generators.plot_power_chord", ["--minor", *out]),
+        *[("generators.plot_power_chord", ["--chord", chord, *out])
+          for chord in ("minor-add-b9", "diminished", "diminished-7th")],
         ("generators.plot_takagi", out),
         ("generators.plot_repeat", ["--tolerance", str(args.tolerance), *out]
          + ([] if args.flipped else ["--no-flipped"])),

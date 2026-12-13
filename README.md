@@ -19,7 +19,8 @@ generators/   one script per chart (run as modules, see below)
   plot_string.py       animated plucked string: its modes (harmonics) and their sum (GIF)
   plot_power_chord.py  animated power chord on three strings: shared harmonics (GIF);
                        --third adds the major third (2 : 3 : 4 : 5), --minor the
-                       minor third (10 : 15 : 20 : 24)
+                       minor third (10 : 15 : 20 : 24); --chord picks others too:
+                       minor-add-b9, diminished, diminished-7th
   plot_takagi.py       strings stacked an octave apart, each half as tall: the Takagi fractal
   plot_intervals.py    terminal bar chart (standard library only)
   plot_numberline.py   terminal number line (standard library only)
