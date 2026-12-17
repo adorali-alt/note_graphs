@@ -45,6 +45,9 @@ WEB_CHARTS = [
      "loudness-weighted"),
     ("plot_beating_web", [], "beating.html", "locked pairs"),
     ("plot_beating_web", ["--level"], "beating_70db.html", "loudness-weighted"),
+    ("plot_pickup_web", ["-n", "4"], "power_chord_pickup.html", "harmonics per string"),
+    ("plot_pickup_web", ["--chord", "diminished", "-n", "3"], "diminished_chord_pickup.html",
+     "a window of it"),
 ]
 
 
@@ -97,7 +100,7 @@ class Options(unittest.TestCase):
             ("plot_power_chord", ["--minor", "--chord", "diminished"]),
             ("plot_harmonics", ["--level", "30"]), ("plot_beating", ["--level", "95"]),
             ("plot_takagi", ["-w", "1"]), ("plot_harmonics", ["m9"]),
-            ("plot_repeat_web", ["-t", "0"]), ("plot_takagi_web", ["-n", "1"]),
+            ("plot_repeat_web", ["-t", "0"]), ("plot_pickup_web", ["-n", "1"]), ("plot_takagi_web", ["-n", "1"]),
             ("plot_beating_web", ["--level", "95"]), ("plot_harmonics_web", ["m9"]),
         ]
         for module, argv in bad:

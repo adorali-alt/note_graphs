@@ -9,6 +9,8 @@ rough.
 generators/   one script per chart (run as modules, see below)
   plot_circle.py       octave circle: just vs equal temperament
   plot_repeat.py       how quickly two notes' waves line up again (intervals and chords)
+  plot_pickup_web.py   what one pickup hears from a chord as each string's harmonics are
+                       added, with a slider: string displacement, pickup output, spectrum
   plot_*_web.py        each still chart again as an interactive web page (Plotly): hover
                        for numbers, click the legend to hide or show lines. Same options
                        as its twin; writes plots/<same name>.html

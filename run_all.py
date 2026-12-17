@@ -13,6 +13,8 @@ from helpers.cli import OUT_DIR, interval_key
 from helpers.interval_data import DEFAULT_TOLERANCE, INTERVAL_KEYS
 
 DEFAULT_INTERVAL = "m2"
+# Interactive pages with no still twin.
+WEB_ONLY = [("generators.plot_pickup_web", [])]
 WEB_TWINS = {"generators.plot_circle", "generators.plot_beating", "generators.plot_harmonics",
              "generators.plot_takagi", "generators.plot_repeat"}
 
@@ -38,6 +40,7 @@ def parse_args(argv=None):
             "  diminished_7th_chord_strings.gif   more chords, whose patterns are too long\n"
             "                                  to loop: two cycles of the root each\n"
             "  takagi_curve.png                strings stacked in octaves: the Takagi fractal\n"
+            "  power_chord_pickup.html         what one pickup hears as harmonics are added\n"
             "  *.html                          each PNG chart also as an interactive page\n"
             "                                  (Plotly; the GIFs stay GIFs)\n"
             "\n"
@@ -101,6 +104,7 @@ def main(argv=None):
     # Each still chart also as an interactive page, with the same options.
     jobs += [(f"{module}_web", argv_for_chart) for module, argv_for_chart in jobs
              if module in WEB_TWINS]
+    jobs += [(module, [*argv_for_chart, *out]) for module, argv_for_chart in WEB_ONLY]
     failed = []
     for module, argv_for_chart in jobs:
         try:
